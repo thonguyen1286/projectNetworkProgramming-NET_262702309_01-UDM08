@@ -1,2 +1,2 @@
 # projectNetworkProgramming-NET_262702309_01-UDM08
-project for NetworkProgramming lecture (UTH)
+project for NetworkProgramming course (UTH)
