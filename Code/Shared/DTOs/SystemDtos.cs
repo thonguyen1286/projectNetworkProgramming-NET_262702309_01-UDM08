@@ -3,9 +3,6 @@ using UDM08.Shared.Protocol;
 
 namespace UDM08.Shared.DTOs;
 
-/// <summary>
-/// Server -> Client: Error response correlated by RequestId.
-/// </summary>
 public sealed class ErrorDto
 {
     public ErrorCode ErrorCode { get; set; } = ErrorCode.UnknownError;

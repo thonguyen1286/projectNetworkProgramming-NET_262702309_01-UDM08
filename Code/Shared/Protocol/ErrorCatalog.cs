@@ -2,9 +2,6 @@ using UDM08.Shared.Enums;
 
 namespace UDM08.Shared.Protocol;
 
-/// <summary>
-/// Default human-readable error descriptions for <see cref="ErrorCode"/>.
-/// </summary>
 public static class ErrorCatalog
 {
     private static readonly IReadOnlyDictionary<ErrorCode, string> DefaultMessages =
