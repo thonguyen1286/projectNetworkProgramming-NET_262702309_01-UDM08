@@ -1,10 +1,53 @@
-# .NET build artifacts
+# .NET / Visual Studio / Rider
 bin/
 obj/
+out/
 *.user
 *.suo
 *.userosscache
 *.sln.docstates
 .vs/
-.vscode/
+.idea/
+*.DotSettings.user
 TestResults/
+BenchmarkDotNet.Artifacts/
+
+# NuGet / Packages
+packages/
+*.nupkg
+*.snupkg
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# Python (Stress Test / Packet Analysis scripts)
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Logs & Temp files
+*.log
+logs/
+tmp/
+temp/
+
+# Secrets & Local Config (Không commit password, secret, private key)
+.env
+.env.*
+*.pfx
+*.key
+*.pem
+appsettings.Development.json
+appsettings.Local.json
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local personal requirement 
+ProjectRequirements/
+
