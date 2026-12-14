@@ -10,10 +10,7 @@ public static class FrameWriter
         ArgumentNullException.ThrowIfNull(envelope);
 
         byte[] payloadBytes = envelope.ToUtf8Bytes();
-        if (payloadBytes.Length == 0 || payloadBytes.Length > ProtocolConstants.MaxPayloadSizeBytes)
-        {
-            throw new InvalidOperationException("Payload size exceeds the allowed limit.");
-        }
+        FrameValidator.ValidatePayloadLength(payloadBytes.Length);
 
         byte[] frame = new byte[ProtocolConstants.LengthPrefixSize + payloadBytes.Length];
         BinaryPrimitives.WriteInt32BigEndian(frame.AsSpan(0, ProtocolConstants.LengthPrefixSize), payloadBytes.Length);

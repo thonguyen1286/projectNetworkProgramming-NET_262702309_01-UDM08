@@ -60,7 +60,7 @@ public class FrameWriterTests
     }
 
     [TestMethod]
-    public void BuildFrame_WhenPayloadExceeds64KiB_ShouldThrowInvalidOperationException()
+    public void BuildFrame_WhenPayloadExceeds64KiB_ShouldThrowPayloadTooLarge()
     {
         string oversizedText = new string('a', ProtocolConstants.MaxPayloadSizeBytes + 100);
         var dto = new SendMessageDto
@@ -71,6 +71,7 @@ public class FrameWriterTests
 
         var envelope = ChatEnvelope.Create(PacketType.SendMessage, dto);
 
-        Assert.ThrowsExactly<InvalidOperationException>(() => FrameWriter.BuildFrame(envelope));
+        var exception = Assert.ThrowsExactly<ProtocolException>(() => FrameWriter.BuildFrame(envelope));
+        Assert.AreEqual(ErrorCode.PayloadTooLarge, exception.ErrorCode);
     }
 }
