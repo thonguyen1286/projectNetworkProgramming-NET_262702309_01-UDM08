@@ -21,16 +21,45 @@ public class TcpServerListener
             return false;
         }
 
-        IPAddress ipAddress = IPAddress.Parse(ipText.Trim());
-        _listener = new TcpListener(ipAddress, port);
-        _listener.Start();
+        if (!ValidateIpAndPort(ipText, port, out IPAddress? ipAddress, out errorMessage))
+        {
+            StatusChanged?.Invoke($"Lỗi cấu hình: {errorMessage}");
+            return false;
+        }
 
-        _cts = new CancellationTokenSource();
-        IsRunning = true;
-        StatusChanged?.Invoke($"Đang lắng nghe tại {ipAddress}:{port}");
+        try
+        {
+            _listener = new TcpListener(ipAddress!, port);
+            _listener.Start();
 
-        _ = AcceptClientsLoopAsync(_cts.Token);
-        return true;
+            _cts = new CancellationTokenSource();
+            IsRunning = true;
+            StatusChanged?.Invoke($"Đang lắng nghe tại {ipAddress}:{port}");
+
+            _ = AcceptClientsLoopAsync(_cts.Token);
+            return true;
+        }
+        catch (SocketException ex) when (ex.SocketErrorCode == SocketError.AddressAlreadyInUse)
+        {
+            Cleanup();
+            errorMessage = $"Port {port} đang bị ứng dụng khác chiếm dụng. Vui lòng đổi port khác.";
+            StatusChanged?.Invoke(errorMessage);
+            return false;
+        }
+        catch (SocketException ex)
+        {
+            Cleanup();
+            errorMessage = $"Lỗi mạng khi mở port {port}: {ex.Message}";
+            StatusChanged?.Invoke(errorMessage);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Cleanup();
+            errorMessage = $"Không thể khởi động Server: {ex.Message}";
+            StatusChanged?.Invoke(errorMessage);
+            return false;
+        }
     }
 
     public void Stop()
@@ -38,6 +67,26 @@ public class TcpServerListener
         if (!IsRunning) return;
         Cleanup();
         StatusChanged?.Invoke("Server đã dừng.");
+    }
+
+    private static bool ValidateIpAndPort(string ipText, int port, out IPAddress? ipAddress, out string errorMessage)
+    {
+        ipAddress = null;
+        errorMessage = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(ipText) || !IPAddress.TryParse(ipText.Trim(), out ipAddress))
+        {
+            errorMessage = $"Địa chỉ IP '{ipText}' không hợp lệ.";
+            return false;
+        }
+
+        if (port < 1 || port > 65535)
+        {
+            errorMessage = $"Port {port} không hợp lệ (chỉ nhận giá trị từ 1 đến 65535).";
+            return false;
+        }
+
+        return true;
     }
 
     private async Task AcceptClientsLoopAsync(CancellationToken token)
@@ -49,8 +98,6 @@ public class TcpServerListener
                 TcpClient client = await _listener.AcceptTcpClientAsync(token);
                 string endpoint = client.Client.RemoteEndPoint?.ToString() ?? "Unknown";
                 StatusChanged?.Invoke($"Có kết nối mới từ {endpoint}");
-
-                // Tạm đóng socket ở bước này; phần quản lý phiên sẽ làm ở SCRUM-38
                 client.Dispose();
             }
         }
