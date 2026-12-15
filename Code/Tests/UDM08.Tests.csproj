@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Shared\UDM08.Shared.csproj" />
     <Compile Include="..\Client\Services\TcpChatService.cs" Link="Client\TcpChatService.cs" />
+    <Compile Include="..\Client\Services\ClientFrameCodec.cs" Link="Client\ClientFrameCodec.cs" />
   </ItemGroup>
 
 </Project>
