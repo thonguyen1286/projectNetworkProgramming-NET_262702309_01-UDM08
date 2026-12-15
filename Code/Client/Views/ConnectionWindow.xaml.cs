@@ -10,6 +10,7 @@ namespace UDM08.Client.Views;
 public partial class ConnectionWindow : Window
 {
     private enum State { Disconnected, Connecting, Connected, Disconnecting }
+    private State currentState;
     private Func<ClientConfig, Task>? connect = null;
     private Func<Task>? disconnect = null;
 
@@ -36,6 +37,7 @@ public partial class ConnectionWindow : Window
 
     private void SetState(State state)
     {
+        currentState = state;
         bool idle = state == State.Disconnected;
         IpBox.IsEnabled = PortBox.IsEnabled = SaveButton.IsEnabled = idle;
         ConnectButton.IsEnabled = idle && connect != null;
@@ -58,12 +60,12 @@ public partial class ConnectionWindow : Window
     private ClientConfig? SaveConfig()
     {
         Feedback.Text = "";
-        if (!int.TryParse(PortBox.Text, out int port) || port is < 1 or > 65535)
+        var config = ClientConfig.ParseInput(IpBox.Text, PortBox.Text, out string error);
+        if (config is null)
         {
-            ShowError("Cổng phải là số nguyên từ 1 đến 65535.");
+            ShowError(error);
             return null;
         }
-        var config = new ClientConfig(IpBox.Text.Trim(), port);
         try
         {
             config.Save(ClientConfig.FilePath);
@@ -90,7 +92,7 @@ public partial class ConnectionWindow : Window
         try
         {
             await connect(config);
-            SetState(State.Connected);
+            if (currentState == State.Connecting) SetState(State.Connected);
         }
         catch (Exception ex) when (ex is SocketException or IOException or TimeoutException or OperationCanceledException)
         {

@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+    <Compile Include="..\Client\Models\ClientConfig.cs" Link="Client\ClientConfig.cs" />
   </ItemGroup>
 
   <ItemGroup>
