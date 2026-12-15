@@ -8,8 +8,4 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="..\Shared\UDM08.Shared.csproj" />
-  </ItemGroup>
-
 </Project>

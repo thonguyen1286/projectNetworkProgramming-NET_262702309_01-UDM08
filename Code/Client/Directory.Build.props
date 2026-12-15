@@ -1,0 +1,8 @@
+<Project>
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\Shared\UDM08.Shared.csproj" />
+  </ItemGroup>
+  <PropertyGroup Condition="!Exists('$(MSBuildThisFileDirectory)App.xaml')">
+    <DefineConstants>$(DefineConstants);STANDALONE_CONNECTION</DefineConstants>
+  </PropertyGroup>
+</Project>
