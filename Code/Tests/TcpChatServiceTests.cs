@@ -21,6 +21,34 @@ public class TcpChatServiceTests
     private static int Port(TcpListener server) => ((IPEndPoint)server.LocalEndpoint).Port;
 
     [TestMethod]
+    public async Task Receive_DispatchesPacketsInOrderAndPreservesRequestIds()
+    {
+        using var server = StartServer();
+        await using var service = new TcpChatService();
+        var events = new List<string>();
+        var lost = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.SessionPacketReceived += p => events.Add("session-" + p.RequestId);
+        service.UserListChanged += p => events.Add("users-" + p.RequestId);
+        service.MessageReceived += p => events.Add("message-" + p.RequestId);
+        service.ResponseReceived += p => events.Add("response-" + p.RequestId);
+        service.TypingReceived += p => events.Add("typing-" + p.RequestId);
+        service.ConnectionLost += _ => lost.TrySetResult();
+        await service.ConnectAsync("127.0.0.1", Port(server));
+        using var peer = await server.AcceptTcpClientAsync();
+        PacketType[] types = [PacketType.Welcome, PacketType.UserListChanged, PacketType.MessageReceived,
+            PacketType.MessageAccepted, PacketType.Error, PacketType.TypingIndicator, PacketType.Ping];
+        for (int i = 0; i < types.Length; i++)
+        {
+            var packet = ChatEnvelope.CreateEmpty(types[i], i.ToString());
+            await peer.GetStream().WriteAsync(ClientFrameCodec.Encode(packet));
+        }
+        peer.Client.Shutdown(SocketShutdown.Send);
+        await lost.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        CollectionAssert.AreEqual(new[] { "session-0", "users-1", "message-2", "response-3",
+            "response-4", "typing-5", "session-6" }, events);
+    }
+
+    [TestMethod]
     public async Task Send_WritesLengthAndUtf8Payload()
     {
         using var server = StartServer();
