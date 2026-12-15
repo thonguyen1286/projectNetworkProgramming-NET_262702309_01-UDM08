@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Shared\UDM08.Shared.csproj" />
+    <Compile Include="..\Client\Services\TcpChatService.cs" Link="Client\TcpChatService.cs" />
   </ItemGroup>
 
 </Project>
