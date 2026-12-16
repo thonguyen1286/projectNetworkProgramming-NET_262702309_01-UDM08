@@ -9,7 +9,7 @@ namespace UDM08.Client.Models;
 public sealed class ContactItem : INotifyPropertyChanged
 {
     private string _displayName = string.Empty;
-    private string _avatarUrl = string.Empty;
+    private string _avatarId = string.Empty;
     private bool _isOnline;
     private int _unreadCount;
     private string _lastMessagePreview = string.Empty;
@@ -19,13 +19,32 @@ public sealed class ContactItem : INotifyPropertyChanged
     public string DisplayName
     {
         get => _displayName;
-        set => SetProperty(ref _displayName, value);
+        set
+        {
+            if (SetProperty(ref _displayName, value))
+            {
+                OnPropertyChanged(nameof(AvatarInitial));
+            }
+        }
     }
 
-    public string AvatarUrl
+    public string AvatarId
     {
-        get => _avatarUrl;
-        set => SetProperty(ref _avatarUrl, value);
+        get => _avatarId;
+        set => SetProperty(ref _avatarId, value);
+    }
+
+    public string AvatarInitial
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(DisplayName))
+            {
+                return "?";
+            }
+
+            return char.ToUpperInvariant(DisplayName.Trim()[0]).ToString();
+        }
     }
 
     public bool IsOnline

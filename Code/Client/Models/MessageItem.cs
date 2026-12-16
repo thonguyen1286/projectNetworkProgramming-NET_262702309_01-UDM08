@@ -15,9 +15,9 @@ public sealed class MessageItem
 
     public string Content { get; init; } = string.Empty;
 
-    public DateTimeOffset SentAt { get; init; } = DateTimeOffset.Now;
+    public DateTimeOffset SentAtUtc { get; init; } = DateTimeOffset.UtcNow;
 
     public bool IsSentByMe { get; init; }
 
-    public string TimestampText => SentAt.ToLocalTime().ToString("HH:mm");
+    public string TimestampText => SentAtUtc.ToLocalTime().ToString("HH:mm");
 }
