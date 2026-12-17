@@ -1,0 +1,46 @@
+﻿<Window x:Class="UDM08.Client.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:views="clr-namespace:UDM08.Client.Views"
+        xmlns:vm="clr-namespace:UDM08.Client.ViewModels"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:ChatViewModel}"
+        Title="UDM08 Chat Client"
+        Height="680"
+        Width="1160"
+        MinHeight="500"
+        MinWidth="760"
+        WindowStartupLocation="CenterScreen"
+        Background="#F3F4F6">
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <!-- Cột 1: Danh bạ -->
+            <ColumnDefinition Width="260" MinWidth="200" />
+            <!-- Splitter giữa Cột 1 và Cột 2 -->
+            <ColumnDefinition Width="4" />
+            <!-- Cột 2: Khung chat chính -->
+            <ColumnDefinition Width="*" MinWidth="350" />
+            <!-- Cột 3: Khung thông tin hội thoại 1-1 -->
+            <ColumnDefinition Width="240" MinWidth="180" />
+        </Grid.ColumnDefinitions>
+
+        <views:ContactListView Grid.Column="0" />
+
+        <GridSplitter Grid.Column="1"
+                      Width="4"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Stretch"
+                      ResizeDirection="Columns"
+                      ResizeBehavior="PreviousAndNext"
+                      ShowsPreview="False"
+                      Cursor="SizeWE"
+                      Background="#E5E7EB" />
+
+        <views:ChatAreaView Grid.Column="2" />
+
+        <views:ConversationInfoView Grid.Column="3" />
+    </Grid>
+</Window>

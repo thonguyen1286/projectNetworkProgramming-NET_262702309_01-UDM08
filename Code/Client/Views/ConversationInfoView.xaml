@@ -1,0 +1,110 @@
+<UserControl x:Class="UDM08.Client.Views.ConversationInfoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:UDM08.Client.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:ChatViewModel}"
+             d:DesignHeight="600"
+             d:DesignWidth="240">
+
+    <Border Background="#FFFFFF"
+            BorderBrush="#E5E7EB"
+            BorderThickness="1,0,0,0">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0"
+                    Padding="16,14"
+                    BorderBrush="#E5E7EB"
+                    BorderThickness="0,0,0,1">
+                <TextBlock Text="Thông tin hội thoại"
+                           FontSize="15"
+                           FontWeight="SemiBold"
+                           Foreground="#111827" />
+            </Border>
+
+            <ScrollViewer Grid.Row="1"
+                          VerticalScrollBarVisibility="Auto"
+                          Padding="16">
+                <StackPanel>
+                    <!-- Avatar lớn + Tên + Trạng thái -->
+                    <StackPanel HorizontalAlignment="Center" Margin="0,8,0,20">
+                        <Grid Width="72" Height="72" HorizontalAlignment="Center">
+                            <Ellipse Fill="#DBEAFE" />
+                            <TextBlock Text="{Binding SelectedContact.AvatarInitial, FallbackValue='?'}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       FontSize="28"
+                                       FontWeight="SemiBold"
+                                       Foreground="#1D4ED8" />
+                            <Ellipse Width="16"
+                                     Height="16"
+                                     HorizontalAlignment="Right"
+                                     VerticalAlignment="Bottom"
+                                     Stroke="#FFFFFF"
+                                     StrokeThickness="2.5">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="#9CA3AF" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedContact.IsOnline}" Value="True">
+                                                <Setter Property="Fill" Value="#22C55E" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                        </Grid>
+
+                        <TextBlock Text="{Binding SelectedContact.DisplayName, FallbackValue='Chưa chọn người nhận'}"
+                                   FontSize="16"
+                                   FontWeight="SemiBold"
+                                   Foreground="#111827"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Margin="0,12,0,4" />
+
+                        <TextBlock FontSize="12" HorizontalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="Ngoại tuyến" />
+                                    <Setter Property="Foreground" Value="#6B7280" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedContact.IsOnline}" Value="True">
+                                            <Setter Property="Text" Value="Đang hoạt động" />
+                                            <Setter Property="Foreground" Value="#16A34A" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+
+                    <!-- Hồ sơ & Liên hệ -->
+                    <Border Background="#F9FAFB"
+                            BorderBrush="#E5E7EB"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12">
+                        <StackPanel>
+                            <TextBlock Text="Hồ sơ &amp; Liên hệ"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"
+                                       Foreground="#374151" />
+                            <TextBlock Text="Khu vực hiển thị chi tiết hồ sơ, ID người dùng và thông tin liên hệ (sẽ tích hợp ở tuần 2)."
+                                       FontSize="12"
+                                       Foreground="#6B7280"
+                                       TextWrapping="Wrap"
+                                       Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Border>
+</UserControl>
