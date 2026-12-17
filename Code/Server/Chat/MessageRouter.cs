@@ -39,8 +39,23 @@ public sealed class MessageRouter {
 
         if (_sessionSender.IsOnline(request.RecipientId)) {
 
-            var receivedEnvelope = ChatEnvelope.Create(PacketType.MessageReceived, message, requestId);
+            ChatEnvelope receivedEnvelope = ChatEnvelope.Create(PacketType.MessageReceived, message, requestId);
             await _sessionSender.SendAsync(request.RecipientId, receivedEnvelope, cancellationToken);
+
+        }
+
+        // gui phan hoi MessageAccepted ve cho nguoi gui kem dung RequestId
+        if (_sessionSender.IsOnline(sender.UserId)) {
+
+            MessageAcceptedDto accepted = new MessageAcceptedDto {
+                MessageId = message.MessageId,
+                RecipientId = message.RecipientId,
+                SentAtUtc = message.SentAtUtc
+            };
+
+            ChatEnvelope acceptedEnvelope = ChatEnvelope.Create(PacketType.MessageAccepted, accepted, requestId);
+            await _sessionSender.SendAsync(sender.UserId, acceptedEnvelope, cancellationToken);
+
         }
 
         return message;
