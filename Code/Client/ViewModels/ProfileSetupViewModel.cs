@@ -3,6 +3,7 @@ using System.Windows.Input;
 using UDM08.Client.Models;
 using UDM08.Client.Services;
 using UDM08.Shared.DTOs;
+using UDM08.Shared.Enums;
 using UDM08.Shared.Protocol;
 
 namespace UDM08.Client.ViewModels;
@@ -19,6 +20,7 @@ public sealed class ProfileSetupViewModel : ViewModelBase
     private string _displayName = string.Empty;
     private AvatarOption? _selectedAvatar;
     private string _validationMessage = string.Empty;
+    private ErrorCode _lastErrorCode = ErrorCode.None;
     private string _statusMessage = string.Empty;
 
     public ProfileSetupViewModel()
@@ -75,9 +77,18 @@ public sealed class ProfileSetupViewModel : ViewModelBase
             OnPropertyChanged(nameof(CharacterCountText));
             OnPropertyChanged(nameof(PreviewDisplayName));
 
-            // Xóa thông báo lỗi/trạng thái cũ khi người dùng bắt đầu nhập lại.
-            ValidationMessage = string.Empty;
+            // Cập nhật kiểm tra realtime sau khi người dùng đã nhập (giữ trống gọn gàng khi vừa mở màn hình).
             StatusMessage = string.Empty;
+            if (string.IsNullOrEmpty(_displayName))
+            {
+                ValidationMessage = string.Empty;
+                _lastErrorCode = ErrorCode.None;
+            }
+            else
+            {
+                UpdateValidationState();
+            }
+
             _confirmProfileCommand.RaiseCanExecuteChanged();
         }
     }
@@ -100,6 +111,11 @@ public sealed class ProfileSetupViewModel : ViewModelBase
             OnPropertyChanged(nameof(SelectedAvatarLabel));
 
             StatusMessage = string.Empty;
+            if (!string.IsNullOrEmpty(_displayName) || !AvatarCatalog.IsValidPresetId(_selectedAvatar?.AvatarId))
+            {
+                UpdateValidationState();
+            }
+
             _confirmProfileCommand.RaiseCanExecuteChanged();
         }
     }
@@ -126,9 +142,10 @@ public sealed class ProfileSetupViewModel : ViewModelBase
         string.IsNullOrWhiteSpace(DisplayName) ? "Tên hiển thị của bạn" : DisplayName.Trim();
 
     /// <summary>
-    /// Chuỗi đếm số ký tự đã nhập (ví dụ: 9/32).
+    /// Chuỗi đếm số ký tự Unicode đã nhập (ví dụ: 9/32).
     /// </summary>
-    public string CharacterCountText => $"{DisplayName.Trim().Length}/{MaxDisplayNameLength}";
+    public string CharacterCountText =>
+        $"{ProfileValidator.CountUnicodeCharacters(DisplayName.Trim())}/{MaxDisplayNameLength}";
 
     /// <summary>
     /// Thông báo lỗi kiểm tra dữ liệu (sẽ nối ProfileValidator đầy đủ ở SCRUM-133).
@@ -144,6 +161,11 @@ public sealed class ProfileSetupViewModel : ViewModelBase
             }
         }
     }
+
+    /// <summary>
+    /// Mã lỗi gần nhất từ ProfileValidator (ErrorCode.None nếu hợp lệ).
+    /// </summary>
+    public ErrorCode LastErrorCode => _lastErrorCode;
 
     public bool HasValidationMessage => !string.IsNullOrWhiteSpace(ValidationMessage);
 
@@ -170,29 +192,34 @@ public sealed class ProfileSetupViewModel : ViewModelBase
 
     private bool CanConfirmProfile()
     {
-        return !string.IsNullOrWhiteSpace(DisplayName) && SelectedAvatar is not null;
+        return ProfileValidator.ValidateForHello(DisplayName, SelectedAvatar?.AvatarId).IsValid;
     }
 
     private void ConfirmProfile()
     {
-        string trimmedName = DisplayName.Trim();
-        if (string.IsNullOrEmpty(trimmedName))
+        if (!ProfileValidator.TryCreateHello(
+                DisplayName,
+                SelectedAvatar?.AvatarId,
+                out HelloDto? hello,
+                out ProfileValidationResult result) || hello is null)
         {
-            ValidationMessage = "Vui lòng nhập tên hiển thị.";
+            _lastErrorCode = result.ErrorCode;
+            ValidationMessage = result.ErrorMessage;
+            StatusMessage = string.Empty;
             return;
         }
 
-        string resolvedAvatarId = AvatarCatalog.NormalizeOrDefault(SelectedAvatar?.AvatarId);
-
-        var hello = new HelloDto
-        {
-            DisplayName = trimmedName,
-            AvatarId = resolvedAvatarId
-        };
-
+        _lastErrorCode = ErrorCode.None;
         ValidationMessage = string.Empty;
-        StatusMessage = $"Đã chọn hồ sơ: {hello.DisplayName} ({hello.AvatarId})";
+        StatusMessage = $"Hồ sơ hợp lệ: {hello.DisplayName} ({hello.AvatarId}) — sẵn sàng gửi Hello.";
         ProfileConfirmed?.Invoke(this, hello);
+    }
+
+    private void UpdateValidationState()
+    {
+        ProfileValidationResult result = ProfileValidator.ValidateForHello(DisplayName, SelectedAvatar?.AvatarId);
+        _lastErrorCode = result.ErrorCode;
+        ValidationMessage = result.IsValid ? string.Empty : result.ErrorMessage;
     }
 
     private void InitializeMockContacts()
