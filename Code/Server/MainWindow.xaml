@@ -1,0 +1,34 @@
+﻿<Window x:Class="Server.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="UDM_08 - TCP Chat Server" Width="480" SizeToContent="Height"
+        ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="20">
+        <TextBlock Text="CẤU HÌNH SERVER" FontWeight="Bold" FontSize="15" Margin="0,0,0,12"/>
+
+        <Grid Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="95"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="34"/>
+                <RowDefinition Height="34"/>
+            </Grid.RowDefinitions>
+
+            <TextBlock Text="IP Lắng nghe:" VerticalAlignment="Center" Grid.Row="0" Grid.Column="0"/>
+            <TextBox x:Name="TxtIp" Grid.Row="0" Grid.Column="1" VerticalContentAlignment="Center" Padding="6,0"/>
+
+            <TextBlock Text="Port:" VerticalAlignment="Center" Grid.Row="1" Grid.Column="0" Margin="0,6,0,0"/>
+            <TextBox x:Name="TxtPort" Grid.Row="1" Grid.Column="1" VerticalContentAlignment="Center" Padding="6,0" Margin="0,6,0,0"/>
+        </Grid>
+
+        <Button x:Name="BtnToggleServer" Content="Start Server" Height="36" FontWeight="SemiBold"
+                Click="BtnToggleServer_Click" Margin="0,0,0,12"/>
+
+        <Border Background="#F3F4F6" Padding="10" CornerRadius="4" MinHeight="48">
+            <TextBlock x:Name="TxtStatus" Text="Trạng thái: Chưa khởi động" TextWrapping="Wrap" LineHeight="20"/>
+        </Border>
+    </StackPanel>
+</Window>
