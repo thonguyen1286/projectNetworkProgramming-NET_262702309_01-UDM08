@@ -9,6 +9,10 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<ProjectReference Include="..\Shared\UDM08.Shared.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<None Update="server.config.json">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
