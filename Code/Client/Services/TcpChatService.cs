@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -72,7 +73,7 @@ public sealed class TcpChatService : IAsyncDisposable
             stream = socket.GetStream();
         }
 
-        byte[] frame = ClientFrameCodec.Encode(packet);
+        byte[] frame = FrameWriter.BuildFrame(packet);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(ProtocolConstants.WriteTimeoutMs);
         await writeLock.WaitAsync(timeout.Token).ConfigureAwait(false);
@@ -83,7 +84,7 @@ public sealed class TcpChatService : IAsyncDisposable
         catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException or OperationCanceledException)
         {
             // Nếu chỉ gửi được một phần frame thì không thể dùng tiếp luồng này.
-            if (Close(socket)) ConnectionLost?.Invoke(ex);
+            if (Close(socket)) Notify(ConnectionLost, ex);
             throw;
         }
         finally
@@ -99,7 +100,8 @@ public sealed class TcpChatService : IAsyncDisposable
             var stream = socket.GetStream();
             while (true)
             {
-                var packet = await ClientFrameCodec.ReadAsync(stream).ConfigureAwait(false);
+                var packet = await ClientFrameReader.ReadAsync(stream).ConfigureAwait(false);
+                if (packet == null) continue;
                 lock (gate)
                 {
                     if (socket != client) return;
@@ -107,37 +109,53 @@ public sealed class TcpChatService : IAsyncDisposable
                 Dispatch(packet);
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException
+            or InvalidDataException or System.Text.Json.JsonException or ProtocolException)
         {
-            // Cả lỗi đọc lẫn lỗi xử lý sự kiện đều kết thúc vòng nhận của phiên này.
-            if (Close(socket)) ConnectionLost?.Invoke(ex);
+            if (Close(socket)) Notify(ConnectionLost, ex);
+        }
+    }
+
+    // Một hàm xử lý lỗi không được làm gián đoạn các hàm còn lại hay đóng socket.
+    private static void Notify<T>(Action<T>? handlers, T value)
+    {
+        foreach (var handler in Delegate.EnumerateInvocationList(handlers))
+        {
+            try
+            {
+                handler(value);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError("Lỗi xử lý sự kiện {0}: {1}", handler.Method.Name, ex);
+            }
         }
     }
 
     // Sự kiện được phát trên luồng nhận. View dùng Dispatcher khi cập nhật WPF.
     private void Dispatch(ChatEnvelope packet)
     {
-        PacketReceived?.Invoke(packet);
+        Notify(PacketReceived, packet);
         switch (packet.Type)
         {
             case PacketType.MessageReceived:
-                MessageReceived?.Invoke(packet);
+                Notify(MessageReceived, packet);
                 break;
             case PacketType.MessageAccepted:
             case PacketType.Error:
-                ResponseReceived?.Invoke(packet);
+                Notify(ResponseReceived, packet);
                 break;
             case PacketType.UserListChanged:
-                UserListChanged?.Invoke(packet);
+                Notify(UserListChanged, packet);
                 break;
             case PacketType.TypingIndicator:
-                TypingReceived?.Invoke(packet);
+                Notify(TypingReceived, packet);
                 break;
             case PacketType.Welcome:
             case PacketType.Goodbye:
             case PacketType.Ping:
             case PacketType.Pong:
-                SessionPacketReceived?.Invoke(packet);
+                Notify(SessionPacketReceived, packet);
                 break;
         }
     }
