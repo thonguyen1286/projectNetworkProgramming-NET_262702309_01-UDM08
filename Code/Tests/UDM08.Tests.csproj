@@ -18,12 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Shared\UDM08.Shared.csproj" />
     <ProjectReference Include="..\Server\Server.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Include="..\Client\Models\AvatarOption.cs" Link="Client\AvatarOption.cs" />
-    <Compile Include="..\Client\Services\AvatarCatalog.cs" Link="Client\AvatarCatalog.cs" />
-    <Compile Include="..\Client\Services\ProfileValidator.cs" Link="Client\ProfileValidator.cs" />
+    <ProjectReference Include="..\Client\UDM08.Client.csproj" />
   </ItemGroup>
 
 </Project>
