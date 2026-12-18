@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
 using UDM08.Client.Models;
+using UDM08.Client.ViewModels;
 
 namespace UDM08.Client.Views;
 
@@ -11,6 +12,7 @@ public partial class ConnectionWindow : Window
 {
     private enum State { Disconnected, Connecting, Connected, Disconnecting }
     private State currentState;
+    private Window? sessionWindow;
     private Func<ClientConfig, Task>? connect = null;
     private Func<Task>? disconnect = null;
 
@@ -42,6 +44,7 @@ public partial class ConnectionWindow : Window
         IpBox.IsEnabled = PortBox.IsEnabled = SaveButton.IsEnabled = idle;
         ConnectButton.IsEnabled = idle && connect != null;
         DisconnectButton.IsEnabled = state == State.Connected;
+        PreviewButton.IsEnabled = idle || state == State.Connected;
         StatusText.Text = state switch
         {
             State.Connecting => "Đang kết nối…",
@@ -49,6 +52,31 @@ public partial class ConnectionWindow : Window
             State.Disconnecting => "Đang ngắt kết nối…",
             _ => "Chưa kết nối"
         };
+        if (idle) sessionWindow?.Close();
+    }
+
+    private void Preview_Click(object sender, RoutedEventArgs e) => OpenProfile();
+
+    private void OpenProfile()
+    {
+        var profile = new ProfileSetupWindow { Owner = this };
+        var model = (ProfileSetupViewModel)profile.DataContext;
+        model.ProfileConfirmed += (_, _) => profile.DialogResult = true;
+        sessionWindow = profile;
+        try
+        {
+            if (profile.ShowDialog() != true || profile.ConfirmedProfile is not { } user) return;
+            sessionWindow = new MainWindow
+            {
+                Owner = this,
+                Title = $"UDM08 Chat – {user.DisplayName} (dữ liệu mẫu)"
+            };
+            sessionWindow.ShowDialog();
+        }
+        finally
+        {
+            sessionWindow = null;
+        }
     }
 
     private void ShowError(string message)
@@ -92,7 +120,9 @@ public partial class ConnectionWindow : Window
         try
         {
             await connect(config);
-            if (currentState == State.Connecting) SetState(State.Connected);
+            if (currentState != State.Connecting || !IsLoaded) return;
+            SetState(State.Connected);
+            OpenProfile();
         }
         catch (Exception ex) when (ex is SocketException or IOException or TimeoutException or OperationCanceledException)
         {

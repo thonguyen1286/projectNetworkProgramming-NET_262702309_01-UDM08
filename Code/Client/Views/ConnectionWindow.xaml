@@ -32,6 +32,8 @@
                 <Button x:Name="DisconnectButton" Click="Disconnect_Click"
                         Padding="14,7" Margin="8,0">Ngắt kết nối</Button>
                 <Button x:Name="SaveButton" Click="Save_Click" Padding="14,7">Lưu</Button>
+                <Button x:Name="PreviewButton" Click="Preview_Click" Margin="8,0,0,0"
+                        Padding="10,7">Xem chat mẫu</Button>
             </WrapPanel>
         </StackPanel>
     </Border>
