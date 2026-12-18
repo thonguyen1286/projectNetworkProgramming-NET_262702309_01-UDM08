@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -13,6 +13,10 @@
     <InternalsVisibleTo Include="UDM08.Tests" />
     <!-- Chỉ biên dịch phần kết nối giao diện khi đã có cửa sổ kết nối. -->
     <Compile Remove="Views\ConnectionWindow.Network.cs" Condition="!Exists('Views\ConnectionWindow.xaml')" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\Avatars\*.png" />
   </ItemGroup>
 
 </Project>

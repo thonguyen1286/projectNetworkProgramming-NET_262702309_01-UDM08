@@ -1,0 +1,337 @@
+<UserControl x:Class="UDM08.Client.Views.ProfileSetupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:conv="clr-namespace:UDM08.Client.Converters"
+             xmlns:vm="clr-namespace:UDM08.Client.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:ProfileSetupViewModel}"
+             d:DesignHeight="540"
+             d:DesignWidth="820"
+             Background="#F3F4F6">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <conv:AvatarIdToImageSourceConverter x:Key="AvatarIdToImage" />
+    </UserControl.Resources>
+
+    <Grid Margin="20">
+        <Grid.ColumnDefinitions>
+            <!-- Cột trái: Xem trước hồ sơ, nhập tên hiển thị và danh bạ mẫu -->
+            <ColumnDefinition Width="320" MinWidth="260" />
+            <ColumnDefinition Width="16" />
+            <!-- Cột phải: Lưới chọn ảnh Avatar preset -->
+            <ColumnDefinition Width="*" MinWidth="320" />
+        </Grid.ColumnDefinitions>
+
+        <!-- CỘT TRÁI: THÔNG TIN HỒ SƠ & DANH BẠ MẪU -->
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="14" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Thẻ thiết lập tên hiển thị & xem trước Avatar -->
+            <Border Grid.Row="0"
+                    Background="#FFFFFF"
+                    BorderBrush="#E5E7EB"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="18">
+                <StackPanel>
+                    <TextBlock Text="Thiết lập hồ sơ"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               Foreground="#111827" />
+                    <TextBlock Text="Chọn tên hiển thị và ảnh đại diện trước khi vào phòng chat."
+                               FontSize="12"
+                               Foreground="#6B7280"
+                               TextWrapping="Wrap"
+                               Margin="0,4,0,14" />
+
+                    <!-- Khung xem trước Avatar đang chọn -->
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                        <Border Width="64"
+                                Height="64"
+                                CornerRadius="32"
+                                Background="#EFF6FF"
+                                BorderBrush="#BFDBFE"
+                                BorderThickness="2"
+                                Padding="2">
+                            <Image Source="{Binding SelectedAvatarId, Converter={StaticResource AvatarIdToImage}}"
+                                   Stretch="UniformToFill"
+                                   RenderOptions.BitmapScalingMode="HighQuality" />
+                        </Border>
+
+                        <StackPanel VerticalAlignment="Center" Margin="12,0,0,0">
+                            <TextBlock Text="{Binding PreviewDisplayName}"
+                                       FontSize="15"
+                                       FontWeight="SemiBold"
+                                       Foreground="#111827"
+                                       MaxWidth="190"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock FontSize="12"
+                                       Foreground="#6B7280"
+                                       Margin="0,2,0,0">
+                                <Run Text="{Binding SelectedAvatarLabel, Mode=OneWay}" />
+                                <Run Text=" (" />
+                                <Run Text="{Binding SelectedAvatarId, Mode=OneWay}" />
+                                <Run Text=")" />
+                            </TextBlock>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Nhãn + bộ đếm ký tự tên hiển thị -->
+                    <Grid Margin="0,0,0,6">
+                        <TextBlock Text="Tên hiển thị"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Foreground="#374151" />
+                        <TextBlock Text="{Binding CharacterCountText}"
+                                   FontSize="12"
+                                   Foreground="#6B7280"
+                                   HorizontalAlignment="Right" />
+                    </Grid>
+
+                    <!-- Ô nhập tên hiển thị -->
+                    <Border Background="#FFFFFF"
+                            BorderBrush="#D1D5DB"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="10,7">
+                        <TextBox Text="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}"
+                                 MaxLength="{Binding MaxDisplayNameLength}"
+                                 FontSize="14"
+                                 Foreground="#111827"
+                                 BorderThickness="0"
+                                 Background="Transparent"
+                                 VerticalContentAlignment="Center">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Return" Command="{Binding ConfirmProfileCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                    </Border>
+
+                    <!-- Thông báo lỗi kiểm tra dữ liệu (SCRUM-133 sẽ nối ProfileValidator vào đây) -->
+                    <TextBlock Text="{Binding ValidationMessage}"
+                               FontSize="12"
+                               Foreground="#DC2626"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,0"
+                               Visibility="{Binding HasValidationMessage, Converter={StaticResource BoolToVisibility}}" />
+
+                    <!-- Nút xác nhận hồ sơ -->
+                    <Button Content="Xác nhận hồ sơ"
+                            Command="{Binding ConfirmProfileCommand}"
+                            Margin="0,14,0,0"
+                            Height="38"
+                            FontSize="14"
+                            FontWeight="SemiBold"
+                            Foreground="#FFFFFF"
+                            Cursor="Hand">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="BtnBorder"
+                                        Background="#2563EB"
+                                        CornerRadius="8">
+                                    <ContentPresenter HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="BtnBorder" Property="Background" Value="#1D4ED8" />
+                                    </Trigger>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter TargetName="BtnBorder" Property="Background" Value="#93C5FD" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+
+                    <!-- Thông báo xác nhận thành công (dùng khi test độc lập Tuần 1) -->
+                    <Border Background="#ECFDF5"
+                            BorderBrush="#A7F3D0"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="10,7"
+                            Margin="0,10,0,0"
+                            Visibility="{Binding HasStatusMessage, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{Binding StatusMessage}"
+                                   FontSize="12"
+                                   Foreground="#065F46"
+                                   TextWrapping="Wrap" />
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Thẻ xem trước danh bạ mẫu (kiểm thử hiển thị Avatar & ảnh dự phòng) -->
+            <Border Grid.Row="2"
+                    Background="#FFFFFF"
+                    BorderBrush="#E5E7EB"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0"
+                               Text="Xem trước danh bạ mẫu"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="#374151"
+                               Margin="0,0,0,8" />
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding MockContacts}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <Image Grid.Column="0"
+                                               Width="32"
+                                               Height="32"
+                                               Source="{Binding AvatarId, Converter={StaticResource AvatarIdToImage}}"
+                                               RenderOptions.BitmapScalingMode="HighQuality"
+                                               Margin="0,0,10,0" />
+
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding DisplayName}"
+                                                       FontSize="12.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#111827"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding AvatarId}"
+                                                       FontSize="11"
+                                                       Foreground="#6B7280" />
+                                        </StackPanel>
+
+                                        <Ellipse Grid.Column="2"
+                                                 Width="9"
+                                                 Height="9"
+                                                 VerticalAlignment="Center">
+                                            <Ellipse.Style>
+                                                <Style TargetType="Ellipse">
+                                                    <Setter Property="Fill" Value="#9CA3AF" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                                            <Setter Property="Fill" Value="#22C55E" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- CỘT PHẢI: LƯỚI CHỌN AVATAR PRESET -->
+        <Border Grid.Column="2"
+                Background="#FFFFFF"
+                BorderBrush="#E5E7EB"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="18">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                    <TextBlock Text="Chọn ảnh đại diện (Avatar)"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               Foreground="#111827" />
+                    <TextBlock Text="Nhấn vào một ảnh bên dưới để xem trước và gắn vào hồ sơ của bạn."
+                               FontSize="12"
+                               Foreground="#6B7280"
+                               Margin="0,3,0,0" />
+                </StackPanel>
+
+                <ListBox Grid.Row="1"
+                         ItemsSource="{Binding AvatarOptions}"
+                         SelectedItem="{Binding SelectedAvatar, Mode=TwoWay}"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="4" VerticalAlignment="Top" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Margin" Value="6" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Cursor" Value="Hand" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="CardBorder"
+                                                Background="#F9FAFB"
+                                                BorderBrush="#E5E7EB"
+                                                BorderThickness="2"
+                                                CornerRadius="12"
+                                                Padding="10,12">
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="CardBorder" Property="Background" Value="#F3F4F6" />
+                                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="#93C5FD" />
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="CardBorder" Property="Background" Value="#EFF6FF" />
+                                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="#2563EB" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel HorizontalAlignment="Center">
+                                <Image Width="64"
+                                       Height="64"
+                                       Source="{Binding AvatarId, Converter={StaticResource AvatarIdToImage}}"
+                                       Stretch="Uniform"
+                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                <TextBlock Text="{Binding DisplayName}"
+                                           FontSize="12"
+                                           FontWeight="Medium"
+                                           Foreground="#1F2937"
+                                           HorizontalAlignment="Center"
+                                           Margin="0,8,0,0" />
+                                <TextBlock Text="{Binding AvatarId}"
+                                           FontSize="10.5"
+                                           Foreground="#6B7280"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
