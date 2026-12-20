@@ -1,34 +1,46 @@
 ﻿<Window x:Class="Server.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="UDM_08 - TCP Chat Server" Width="480" SizeToContent="Height"
-        ResizeMode="CanMinimize"
+        Title="UDM_08 - TCP Chat Server" Width="620" MinHeight="420"
         WindowStartupLocation="CenterScreen">
-    <StackPanel Margin="20">
-        <TextBlock Text="CẤU HÌNH SERVER" FontWeight="Bold" FontSize="15" Margin="0,0,0,12"/>
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
 
-        <Grid Margin="0,0,0,12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="95"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="34"/>
-                <RowDefinition Height="34"/>
-            </Grid.RowDefinitions>
+        <!-- Khu vực 1: Cấu hình IP/Port và nút Start/Stop (SCRUM-43) -->
+        <GroupBox Header="Cấu hình Server" Grid.Row="0" Padding="12" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="100"/>
+                    <ColumnDefinition Width="130"/>
+                </Grid.ColumnDefinitions>
 
-            <TextBlock Text="IP Lắng nghe:" VerticalAlignment="Center" Grid.Row="0" Grid.Column="0"/>
-            <TextBox x:Name="TxtIp" Grid.Row="0" Grid.Column="1" VerticalContentAlignment="Center" Padding="6,0"/>
+                <TextBlock Text="IP:" VerticalAlignment="Center" Margin="0,0,8,0" Grid.Column="0"/>
+                <TextBox x:Name="TxtIp" Grid.Column="1" Height="30" VerticalContentAlignment="Center" Padding="6,0" Margin="0,0,16,0"/>
 
-            <TextBlock Text="Port:" VerticalAlignment="Center" Grid.Row="1" Grid.Column="0" Margin="0,6,0,0"/>
-            <TextBox x:Name="TxtPort" Grid.Row="1" Grid.Column="1" VerticalContentAlignment="Center" Padding="6,0" Margin="0,6,0,0"/>
-        </Grid>
+                <TextBlock Text="Port:" VerticalAlignment="Center" Margin="0,0,8,0" Grid.Column="2"/>
+                <TextBox x:Name="TxtPort" Grid.Column="3" Height="30" VerticalContentAlignment="Center" Padding="6,0" Margin="0,0,16,0"/>
 
-        <Button x:Name="BtnToggleServer" Content="Start Server" Height="36" FontWeight="SemiBold"
-                Click="BtnToggleServer_Click" Margin="0,0,0,12"/>
+                <Button x:Name="BtnToggleServer" Content="Start Server" Grid.Column="4" Height="30"
+                        FontWeight="SemiBold" Click="BtnToggleServer_Click"/>
+            </Grid>
+        </GroupBox>
 
-        <Border Background="#F3F4F6" Padding="10" CornerRadius="4" MinHeight="48">
-            <TextBlock x:Name="TxtStatus" Text="Trạng thái: Chưa khởi động" TextWrapping="Wrap" LineHeight="20"/>
+        <!-- Khu vực 2: Khung trạng thái (mở rộng thêm bộ đếm ở SCRUM-44) -->
+        <Border Grid.Row="1" Background="#F3F4F6" Padding="12,10" CornerRadius="4" Margin="0,0,0,12">
+            <TextBlock x:Name="TxtStatus" Text="Trạng thái: Chưa khởi động" TextWrapping="Wrap"/>
         </Border>
-    </StackPanel>
+
+        <!-- Khu vực 3: Chỗ đặt bảng danh sách Client (hoàn thiện ở SCRUM-45) -->
+        <GroupBox Header="Danh sách Client đang kết nối" Grid.Row="2" Padding="10">
+            <TextBlock Text="Bảng danh sách Client sẽ được tích hợp ở bước tiếp theo."
+                       Foreground="#6B7280" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+        </GroupBox>
+    </Grid>
 </Window>

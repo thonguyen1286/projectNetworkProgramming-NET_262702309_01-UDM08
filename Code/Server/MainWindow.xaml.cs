@@ -18,7 +18,7 @@ public partial class MainWindow : Window
 
         _server.StatusChanged += message =>
         {
-            Dispatcher.Invoke(() => TxtStatus.Text = $"Trạng thái: {message}");
+            Dispatcher.InvokeAsync(() => TxtStatus.Text = $"Trạng thái: {message}");
         };
     }
 
