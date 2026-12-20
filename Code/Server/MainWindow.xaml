@@ -32,9 +32,29 @@
             </Grid>
         </GroupBox>
 
-        <!-- Khu vực 2: Khung trạng thái (mở rộng thêm bộ đếm ở SCRUM-44) -->
-        <Border Grid.Row="1" Background="#F3F4F6" Padding="12,10" CornerRadius="4" Margin="0,0,0,12">
-            <TextBlock x:Name="TxtStatus" Text="Trạng thái: Chưa khởi động" TextWrapping="Wrap"/>
+        <!-- Khu vực 2: Trạng thái lắng nghe và tổng số Client (SCRUM-44) -->
+        <Border Grid.Row="1" Background="#F3F4F6" Padding="12,10" CornerRadius="6" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <Ellipse x:Name="StatusDot" Width="10" Height="10" Fill="#9CA3AF" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TxtStatus" Text="Trạng thái: Chưa khởi động" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <TextBlock x:Name="TxtEndpoint" Text="Địa chỉ lắng nghe: Chưa mở" Foreground="#4B5563" FontSize="12"/>
+                </StackPanel>
+
+                <Border Grid.Column="1" Background="#E5E7EB" CornerRadius="4" Padding="12,6" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Client đang kết nối: " Foreground="#374151" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TxtClientCount" Text="0" FontWeight="Bold" FontSize="15" Foreground="#111827" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Border>
 
         <!-- Khu vực 3: Chỗ đặt bảng danh sách Client (hoàn thiện ở SCRUM-45) -->
