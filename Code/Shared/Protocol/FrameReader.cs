@@ -11,7 +11,7 @@ public static class FrameReader
         Stream stream,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(stream);
+        ValidateStream(stream);
 
         byte[]? headerBytes = await ReadHeaderBytesAsync(stream, cancellationToken);
         if (headerBytes == null)
@@ -51,7 +51,7 @@ public static class FrameReader
         Stream stream,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(stream);
+        ValidateStream(stream);
 
         byte[] buffer = new byte[ProtocolConstants.LengthPrefixSize];
         int totalRead = await ReadUpToAsync(stream, buffer, cancellationToken);
@@ -74,7 +74,7 @@ public static class FrameReader
         int byteCount,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(stream);
+        ValidateStream(stream);
         ArgumentOutOfRangeException.ThrowIfNegative(byteCount);
 
         byte[] buffer = new byte[byteCount];
@@ -88,11 +88,23 @@ public static class FrameReader
         return buffer;
     }
 
+    private static void ValidateStream(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+
+        if (!stream.CanRead)
+        {
+            throw new ArgumentException("Stream does not support reading.", nameof(stream));
+        }
+    }
+
     private static async Task<int> ReadUpToAsync(
         Stream stream,
         byte[] buffer,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         int totalRead = 0;
 
         while (totalRead < buffer.Length)
