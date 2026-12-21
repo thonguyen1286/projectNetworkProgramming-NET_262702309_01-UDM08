@@ -72,14 +72,6 @@
                                        Foreground="#111827"
                                        MaxWidth="190"
                                        TextTrimming="CharacterEllipsis" />
-                            <TextBlock FontSize="12"
-                                       Foreground="#6B7280"
-                                       Margin="0,2,0,0">
-                                <Run Text="{Binding SelectedAvatarLabel, Mode=OneWay}" />
-                                <Run Text=" (" />
-                                <Run Text="{Binding SelectedAvatarId, Mode=OneWay}" />
-                                <Run Text=")" />
-                            </TextBlock>
                         </StackPanel>
                     </StackPanel>
 
@@ -211,9 +203,6 @@
                                                        FontWeight="SemiBold"
                                                        Foreground="#111827"
                                                        TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding AvatarId}"
-                                                       FontSize="11"
-                                                       Foreground="#6B7280" />
                                         </StackPanel>
 
                                         <Ellipse Grid.Column="2"
@@ -272,7 +261,7 @@
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <UniformGrid Columns="4" VerticalAlignment="Top" />
+                            <UniformGrid Columns="3" VerticalAlignment="Top" />
                         </ItemsPanelTemplate>
                     </ListBox.ItemsPanel>
 
@@ -311,23 +300,13 @@
 
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <StackPanel HorizontalAlignment="Center">
-                                <Image Width="64"
-                                       Height="64"
-                                       Source="{Binding AvatarId, Converter={StaticResource AvatarIdToImage}}"
-                                       Stretch="Uniform"
-                                       RenderOptions.BitmapScalingMode="HighQuality" />
-                                <TextBlock Text="{Binding DisplayName}"
-                                           FontSize="12"
-                                           FontWeight="Medium"
-                                           Foreground="#1F2937"
-                                           HorizontalAlignment="Center"
-                                           Margin="0,8,0,0" />
-                                <TextBlock Text="{Binding AvatarId}"
-                                           FontSize="10.5"
-                                           Foreground="#6B7280"
-                                           HorizontalAlignment="Center" />
-                            </StackPanel>
+                            <Image Width="76"
+                                   Height="76"
+                                   Source="{Binding AvatarId, Converter={StaticResource AvatarIdToImage}}"
+                                   Stretch="Uniform"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   RenderOptions.BitmapScalingMode="HighQuality" />
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>

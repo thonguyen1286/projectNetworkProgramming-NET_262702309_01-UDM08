@@ -12,14 +12,15 @@ public static class AvatarCatalog
     public static AvatarOption DefaultAvatar { get; } = CreateOption(DefaultAvatarId, "Mặc định");
     public static IReadOnlyList<AvatarOption> Presets { get; } = Array.AsReadOnly(new[]
     {
-        CreateOption("avatar_01", "Xanh dương"),
-        CreateOption("avatar_02", "Xanh ngọc"),
-        CreateOption("avatar_03", "Tím"),
-        CreateOption("avatar_04", "Mèo đỏ"),
-        CreateOption("avatar_05", "Hổ phách"),
-        CreateOption("avatar_06", "Xanh biển"),
-        CreateOption("avatar_07", "Mèo hồng"),
-        CreateOption("avatar_08", "Robot")
+        CreateOption("avatar_01", "Nam áo tím"),
+        CreateOption("avatar_02", "Nữ áo cam"),
+        CreateOption("avatar_03", "Nữ áo xanh"),
+        CreateOption("avatar_04", "Nữ áo hồng"),
+        CreateOption("avatar_05", "Nam áo xanh"),
+        CreateOption("avatar_06", "Hoodie tím"),
+        CreateOption("avatar_07", "Nam đeo kính"),
+        CreateOption("avatar_08", "Nam đội mũ"),
+        CreateOption("avatar_09", "Nữ tóc lệch")
     });
 
     private static readonly Dictionary<string, AvatarOption> PresetLookup =

@@ -22,7 +22,8 @@ public sealed class PresenceService
         "avatar_05",
         "avatar_06",
         "avatar_07",
-        "avatar_08"
+        "avatar_08",
+        "avatar_09"
     };
 
     private readonly object _syncRoot = new();
