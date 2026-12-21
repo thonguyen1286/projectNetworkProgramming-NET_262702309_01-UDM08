@@ -57,10 +57,27 @@
             </Grid>
         </Border>
 
-        <!-- Khu vực 3: Chỗ đặt bảng danh sách Client (hoàn thiện ở SCRUM-45) -->
-        <GroupBox Header="Danh sách Client đang kết nối" Grid.Row="2" Padding="10">
-            <TextBlock Text="Bảng danh sách Client sẽ được tích hợp ở bước tiếp theo."
-                       Foreground="#6B7280" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+        <!-- Khu vực 3: Bảng danh sách Client online theo thời gian thực (SCRUM-45) -->
+        <GroupBox Header="Danh sách Client đang kết nối" Grid.Row="2" Padding="8">
+            <DataGrid x:Name="DgOnlineClients"
+              AutoGenerateColumns="False"
+              IsReadOnly="True"
+              CanUserAddRows="False"
+              CanUserDeleteRows="False"
+              SelectionMode="Single"
+              HeadersVisibility="Column"
+              GridLinesVisibility="Horizontal"
+              RowHeight="28"
+              Background="White"
+              BorderBrush="#D1D5DB"
+              BorderThickness="1">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Tên hiển thị" Binding="{Binding DisplayName}" Width="140"/>
+                    <DataGridTextColumn Header="Địa chỉ (IP:Port)" Binding="{Binding Endpoint}" Width="*"/>
+                    <DataGridTextColumn Header="Giờ kết nối" Binding="{Binding ConnectedAt}" Width="110"/>
+                    <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="90"/>
+                </DataGrid.Columns>
+            </DataGrid>
         </GroupBox>
     </Grid>
 </Window>
