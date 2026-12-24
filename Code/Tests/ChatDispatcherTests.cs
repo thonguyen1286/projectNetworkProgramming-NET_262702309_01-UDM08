@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Windows;
@@ -49,9 +50,9 @@ public class ChatDispatcherTests
         await done.Task.WaitAsync(TimeSpan.FromSeconds(15));
     }
 
-    private static async Task UntilAsync(Func<bool> condition)
+    private static async Task UntilAsync(Func<bool> condition, int timeoutSeconds = 5)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
         while (!condition()) await Task.Delay(10, timeout.Token);
     }
 
@@ -164,6 +165,76 @@ public class ChatDispatcherTests
         Assert.IsFalse(model.SendMessageCommand.CanExecute(null));
         Assert.IsTrue(onUi);
     });
+
+    [TestMethod]
+    public Task Send_ChangesToUnconfirmedAfterFiveSecondsWithoutRetry() => RunOnUiAsync(async (model, _, peer) =>
+    {
+        var ui = Dispatcher.CurrentDispatcher;
+        var stream = peer.GetStream();
+        await Welcome(stream);
+        await UntilAsync(() => model.Contacts.Count == 1);
+        model.SelectedContact = model.Contacts.Single();
+        var timer = Stopwatch.StartNew();
+        var first = await SendFromUiAsync(model, stream, "A");
+        var message = model.CurrentMessages.Single();
+        Assert.AreEqual("Đang gửi", message.DeliveryStatus);
+        bool updatedOnUi = false;
+        message.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(message.DeliveryStatus)) updatedOnUi = ui.CheckAccess();
+        };
+        await UntilAsync(() => message.DeliveryStatus == "Chưa xác nhận", timeoutSeconds: 8);
+        Assert.IsTrue(timer.Elapsed >= TimeSpan.FromMilliseconds(4900));
+        Assert.IsTrue(updatedOnUi);
+        Assert.AreEqual("Chưa xác nhận", model.NetworkStatus);
+
+        // Frame kế tiếp phải là tin B, không phải bản gửi lại của tin A.
+        var next = await SendFromUiAsync(model, stream, "B");
+        Assert.AreNotEqual(first.RequestId, next.RequestId);
+        await FrameWriter.WriteFrameAsync(stream, ChatEnvelope.CreateEmpty(PacketType.MessageAccepted, first.RequestId));
+        await FrameWriter.WriteFrameAsync(stream, ChatEnvelope.CreateEmpty(PacketType.MessageAccepted, next.RequestId));
+        await UntilAsync(() => model.CurrentMessages[1].DeliveryStatus == "Server đã nhận");
+        Assert.AreEqual("Chưa xác nhận", message.DeliveryStatus);
+        Assert.HasCount(2, model.CurrentMessages);
+    });
+
+    [TestMethod]
+    public Task Send_LateErrorForFirstMessagePreservesSecondAck() => RunOnUiAsync(async (model, _, peer) =>
+    {
+        var stream = peer.GetStream();
+        await Welcome(stream);
+        await UntilAsync(() => model.Contacts.Count == 1);
+        model.SelectedContact = model.Contacts.Single();
+        var first = await SendFromUiAsync(model, stream, "A");
+        var second = await SendFromUiAsync(model, stream, "B");
+        Assert.AreNotEqual(first.RequestId, second.RequestId);
+        await FrameWriter.WriteFrameAsync(stream, ChatEnvelope.Create(PacketType.MessageAccepted,
+            new MessageAcceptedDto { MessageId = "m2" }, second.RequestId));
+        await UntilAsync(() => model.NetworkStatus == "Máy chủ đã nhận tin.");
+        Assert.AreEqual("Đang gửi", model.CurrentMessages[0].DeliveryStatus);
+        Assert.AreEqual("Server đã nhận", model.CurrentMessages[1].DeliveryStatus);
+
+        await FrameWriter.WriteFrameAsync(stream, ChatEnvelope.Create(PacketType.Error,
+            new ErrorDto { RequestId = first.RequestId, Message = "Lỗi của A" }, first.RequestId));
+        // Đợi cả luồng sự kiện WPF xử lý hết những gói đứng trước tin đến này.
+        await Message(stream, An);
+        await UntilAsync(() => model.CurrentMessages.Count == 3 && model.CurrentMessages[0].DeliveryStatus != "Đang gửi");
+        StringAssert.Contains(model.CurrentMessages[0].DeliveryStatus, "Lỗi của A");
+        Assert.AreEqual("Server đã nhận", model.CurrentMessages[1].DeliveryStatus);
+        Assert.AreEqual("Máy chủ đã nhận tin.", model.NetworkStatus);
+    });
+
+    private static async Task<ChatEnvelope> SendFromUiAsync(ChatViewModel model, NetworkStream stream, string text)
+    {
+        model.DraftMessage = text;
+        Assert.IsTrue(model.SendMessageCommand.CanExecute(null));
+        model.SendMessageCommand.Execute(null);
+        var packet = await ClientFrameReader.ReadAsync(stream).WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.IsNotNull(packet);
+        Assert.AreEqual(PacketType.SendMessage, packet.Type);
+        Assert.AreEqual(text, packet.GetPayload<SendMessageDto>()?.Content);
+        return packet;
+    }
 
     [TestMethod]
     public Task MainWindow_BindsLiveContactsAndMessagesWithoutSampleData() => RunOnUiAsync(async (model, _, peer) =>
