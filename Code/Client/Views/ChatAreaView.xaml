@@ -41,6 +41,10 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
+                <TextBlock FontSize="12" Foreground="#475569" TextWrapping="Wrap">
+                    <Run Text="{Binding NetworkStatus, Mode=OneWay}" />
+                    <Run Text="{Binding TypingStatus, Mode=OneWay}" />
+                </TextBlock>
             </StackPanel>
         </Border>
 

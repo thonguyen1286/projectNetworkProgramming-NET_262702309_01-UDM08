@@ -5,9 +5,9 @@ using UDM08.Client.Models;
 namespace UDM08.Client.ViewModels;
 
 /// <summary>
-/// ViewModel for the main chat screen (Week 1 local mock data implementation).
+/// Màn hình trò chuyện dùng dữ liệu mẫu khi xem trước và dữ liệu TCP khi kết nối.
 /// </summary>
-public sealed class ChatViewModel : ViewModelBase
+public sealed partial class ChatViewModel : ViewModelBase
 {
     private const string CurrentUserId = "me";
     private const string CurrentUserName = "Bạn";
@@ -21,12 +21,14 @@ public sealed class ChatViewModel : ViewModelBase
     private string _draftMessage = string.Empty;
     private string _searchText = string.Empty;
 
-    public ChatViewModel()
+    public ChatViewModel() : this(preview: true) { }
+
+    private ChatViewModel(bool preview)
     {
         Contacts = new ObservableCollection<ContactItem>();
-        _sendMessageCommand = new RelayCommand(_ => SendMessage(), _ => CanSendMessage());
+        _sendMessageCommand = new RelayCommand(async _ => await SendMessageAsync(), _ => CanSendMessage());
 
-        InitializeMockData();
+        if (preview) InitializeMockData();
     }
 
     public ObservableCollection<ContactItem> Contacts { get; }
@@ -41,6 +43,7 @@ public sealed class ChatViewModel : ViewModelBase
                 return;
             }
 
+            TypingStatus = string.Empty;
             LoadMessagesForSelectedContact();
             _sendMessageCommand.RaiseCanExecuteChanged();
         }
@@ -93,44 +96,39 @@ public sealed class ChatViewModel : ViewModelBase
             Contacts.Add(contact);
         }
 
-        if (previousSelection is not null && Contacts.Contains(previousSelection))
-        {
-            SelectedContact = previousSelection;
-        }
+        SelectedContact = previousSelection is not null && Contacts.Contains(previousSelection)
+            ? previousSelection : null;
     }
 
     private bool CanSendMessage()
     {
-        return SelectedContact is not null && !string.IsNullOrWhiteSpace(DraftMessage);
+        return SelectedContact is not null && !string.IsNullOrWhiteSpace(DraftMessage)
+            && (_client is null || (_client.IsConnected && _userId != null && SelectedContact.IsOnline && !_sending && !_disposed));
     }
 
-    private void SendMessage()
+    private async Task SendMessageAsync()
     {
-        if (SelectedContact is null)
-        {
-            return;
-        }
+        if (!CanSendMessage() || SelectedContact is not { } contact) return;
 
+        string draft = DraftMessage;
         string trimmed = DraftMessage.Trim();
-        if (string.IsNullOrEmpty(trimmed))
-        {
-            return;
-        }
+        var history = CurrentMessages;
+        if (_client != null && !await SendToServerAsync(contact.ContactId, trimmed)) return;
 
         var message = new MessageItem
         {
             MessageId = Guid.NewGuid().ToString("N"),
-            ContactId = SelectedContact.ContactId,
-            SenderId = CurrentUserId,
-            SenderName = CurrentUserName,
+            ContactId = contact.ContactId,
+            SenderId = _userId ?? CurrentUserId,
+            SenderName = _userName ?? CurrentUserName,
             Content = trimmed,
             SentAtUtc = DateTimeOffset.UtcNow,
             IsSentByMe = true
         };
 
-        CurrentMessages.Add(message);
-        SelectedContact.LastMessagePreview = trimmed;
-        DraftMessage = string.Empty;
+        history.Add(message);
+        contact.LastMessagePreview = trimmed;
+        if (DraftMessage == draft) DraftMessage = string.Empty;
     }
 
     private void LoadMessagesForSelectedContact()
@@ -141,14 +139,15 @@ public sealed class ChatViewModel : ViewModelBase
             return;
         }
 
-        if (!_messageHistories.TryGetValue(SelectedContact.ContactId, out ObservableCollection<MessageItem>? history))
-        {
-            history = new ObservableCollection<MessageItem>();
-            _messageHistories[SelectedContact.ContactId] = history;
-        }
-
-        CurrentMessages = history;
+        CurrentMessages = HistoryFor(SelectedContact.ContactId);
         SelectedContact.UnreadCount = 0;
+    }
+
+    private ObservableCollection<MessageItem> HistoryFor(string contactId)
+    {
+        if (!_messageHistories.TryGetValue(contactId, out var history))
+            _messageHistories[contactId] = history = new ObservableCollection<MessageItem>();
+        return history;
     }
 
     private void InitializeMockData()
