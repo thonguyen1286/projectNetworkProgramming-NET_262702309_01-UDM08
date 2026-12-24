@@ -8,7 +8,7 @@ using UDM08.Shared.Protocol;
 
 namespace UDM08.Client.Services;
 
-public sealed class TcpChatService : IAsyncDisposable
+public sealed class TcpChatService : IChatClientService
 {
     private readonly object gate = new();
     private readonly SemaphoreSlim writeLock = new(1, 1);
