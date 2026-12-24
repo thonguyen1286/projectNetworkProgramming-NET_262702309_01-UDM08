@@ -103,17 +103,14 @@ public sealed partial class ChatViewModel : ViewModelBase
     private bool CanSendMessage()
     {
         return SelectedContact is not null && !string.IsNullOrWhiteSpace(DraftMessage)
-            && (_client is null || (_client.IsConnected && _userId != null && SelectedContact.IsOnline && !_sending && !_disposed));
+            && (_client is null || (_client.IsConnected && _userId != null && SelectedContact.IsOnline && !_disposed));
     }
 
     private async Task SendMessageAsync()
     {
         if (!CanSendMessage() || SelectedContact is not { } contact) return;
 
-        string draft = DraftMessage;
         string trimmed = DraftMessage.Trim();
-        var history = CurrentMessages;
-        if (_client != null && !await SendToServerAsync(contact.ContactId, trimmed)) return;
 
         var message = new MessageItem
         {
@@ -123,12 +120,14 @@ public sealed partial class ChatViewModel : ViewModelBase
             SenderName = _userName ?? CurrentUserName,
             Content = trimmed,
             SentAtUtc = DateTimeOffset.UtcNow,
-            IsSentByMe = true
+            IsSentByMe = true,
+            DeliveryStatus = _client is null ? string.Empty : "Đang gửi"
         };
 
-        history.Add(message);
+        CurrentMessages.Add(message);
         contact.LastMessagePreview = trimmed;
-        if (DraftMessage == draft) DraftMessage = string.Empty;
+        DraftMessage = string.Empty;
+        if (_client != null) await SendToServerAsync(message);
     }
 
     private void LoadMessagesForSelectedContact()

@@ -1,3 +1,4 @@
+using UDM08.Shared.DTOs;
 using UDM08.Shared.Packets;
 
 namespace UDM08.Client.Services;
@@ -21,4 +22,5 @@ public interface IChatClientService : IAsyncDisposable
     Task ConnectAsync(string ip, int port, CancellationToken cancellationToken = default);
     Task DisconnectAsync();
     Task SendAsync(ChatEnvelope packet, CancellationToken cancellationToken = default);
+    Task<MessageSendResult> SendMessageAsync(SendMessageDto message, CancellationToken cancellationToken = default);
 }

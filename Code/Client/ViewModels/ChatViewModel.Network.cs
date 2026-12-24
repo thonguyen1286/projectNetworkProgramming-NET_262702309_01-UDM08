@@ -17,10 +17,10 @@ public sealed partial class ChatViewModel : IDisposable
     private readonly Dispatcher? _dispatcher;
     private string? _userId;
     private string? _userName;
-    private string? _lastSendId;
+    private string? _helloId;
+    private MessageItem? _latestSend;
     private string _networkStatus = string.Empty;
     private string _typingStatus = string.Empty;
-    private bool _sending;
     private bool _disposed;
 
     public ChatViewModel(IChatClientService client, Dispatcher dispatcher) : this(preview: false)
@@ -45,45 +45,56 @@ public sealed partial class ChatViewModel : IDisposable
         private set => SetProperty(ref _typingStatus, value);
     }
 
-    public Task StartAsync(HelloDto profile)
+    public async Task StartAsync(HelloDto profile)
     {
+        if (_client is null || _disposed) return;
         NetworkStatus = "Đang chờ máy chủ xác nhận hồ sơ…";
-        return TrySendAsync(ChatEnvelope.Create(PacketType.Hello, profile));
-    }
-
-    private async Task<bool> SendToServerAsync(string recipientId, string content)
-    {
-        _sending = true;
-        _sendMessageCommand.RaiseCanExecuteChanged();
-        var request = new SendMessageDto { RecipientId = recipientId, Content = content };
-        var packet = ChatEnvelope.Create(PacketType.SendMessage, request);
-        _lastSendId = packet.RequestId;
-        NetworkStatus = "Chưa có xác nhận từ máy chủ.";
-        try
-        {
-            return await TrySendAsync(packet);
-        }
-        finally
-        {
-            _sending = false;
-            if (!_disposed) _sendMessageCommand.RaiseCanExecuteChanged();
-        }
-    }
-
-    private async Task<bool> TrySendAsync(ChatEnvelope packet)
-    {
-        if (_client is null || _disposed) return false;
+        var packet = ChatEnvelope.Create(PacketType.Hello, profile);
+        _helloId = packet.RequestId;
         try
         {
             await _client.SendAsync(packet);
-            return !_disposed;
         }
-        catch (Exception ex) when (ex is IOException or SocketException or InvalidOperationException
-            or ProtocolException or OperationCanceledException)
+        catch (Exception ex) when (IsSendError(ex))
         {
-            if (!_disposed) NetworkStatus = $"Không gửi được dữ liệu. {ex.Message}";
-            return false;
+            if (!_disposed && _helloId == packet.RequestId) NetworkStatus = $"Không gửi được hồ sơ. {ex.Message}";
         }
+    }
+
+    private static bool IsSendError(Exception ex) => ex is IOException or SocketException
+        or InvalidOperationException or ProtocolException or OperationCanceledException;
+
+    private async Task SendToServerAsync(MessageItem message)
+    {
+        if (_client is null || _disposed) return;
+        _latestSend = message;
+        NetworkStatus = "Đang gửi…";
+        string status;
+        bool accepted = false;
+        try
+        {
+            // Mỗi lần gửi chờ riêng phản hồi theo RequestId, kể cả khi tin sau được xác nhận trước.
+            var result = await _client.SendMessageAsync(new SendMessageDto
+            {
+                RecipientId = message.ContactId,
+                Content = message.Content
+            });
+            status = result.StatusText;
+            accepted = result.Status == MessageSendStatus.Accepted;
+            if (result.Status == MessageSendStatus.Error &&
+                result.Response?.GetPayload<ErrorDto>()?.Message is { Length: > 0 } reason)
+                status = $"Lỗi – {reason}";
+        }
+        catch (Exception ex) when (IsSendError(ex) || ex is JsonException)
+        {
+            status = $"Lỗi – {ex.Message}";
+        }
+
+        if (_disposed) return;
+        message.DeliveryStatus = status;
+        if (_latestSend != message) return;
+        _latestSend = null;
+        NetworkStatus = accepted ? "Máy chủ đã nhận tin." : status;
     }
 
     private void OnPacket(ChatEnvelope packet) => PostToUi(() => ApplyPacket(packet));
@@ -108,6 +119,7 @@ public sealed partial class ChatViewModel : IDisposable
         {
             case PacketType.Welcome when packet.GetPayload<WelcomeDto>() is { } welcome:
                 if (string.IsNullOrWhiteSpace(welcome.UserId)) return;
+                _helloId = null;
                 _userId = welcome.UserId;
                 _userName = welcome.DisplayName;
                 UpdateContacts(welcome.OnlineUsers);
@@ -126,10 +138,8 @@ public sealed partial class ChatViewModel : IDisposable
                 if (_userId == typing.RecipientId && SelectedContact?.ContactId == typing.SenderId)
                     TypingStatus = typing.IsTyping ? "Đang nhập…" : string.Empty;
                 break;
-            case PacketType.MessageAccepted when packet.RequestId == _lastSendId:
-                NetworkStatus = "Máy chủ đã nhận tin.";
-                break;
-            case PacketType.Error:
+            // ACK và lỗi gửi tin đã được xử lý trong SendMessageAsync.
+            case PacketType.Error when packet.RequestId == _helloId:
                 NetworkStatus = packet.GetPayload<ErrorDto>()?.Message ?? "Máy chủ báo lỗi.";
                 break;
             case PacketType.Goodbye:
@@ -200,7 +210,8 @@ public sealed partial class ChatViewModel : IDisposable
     private void EndSession(string status)
     {
         _userId = null;
-        _lastSendId = null;
+        _latestSend = null;
+        _helloId = null;
         NetworkStatus = status;
         TypingStatus = string.Empty;
         foreach (var contact in _allContacts) contact.IsOnline = false;

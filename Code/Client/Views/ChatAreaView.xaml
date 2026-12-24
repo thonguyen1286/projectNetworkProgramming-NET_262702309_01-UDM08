@@ -80,8 +80,7 @@
                                                TextWrapping="Wrap"
                                                FontSize="13.5"
                                                Foreground="#111827" />
-                                    <TextBlock Text="{Binding TimestampText}"
-                                               FontSize="10.5"
+                                    <TextBlock FontSize="10.5" TextWrapping="Wrap"
                                                Margin="0,4,0,0"
                                                HorizontalAlignment="Right">
                                         <TextBlock.Style>
@@ -94,6 +93,8 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </TextBlock.Style>
+                                        <Run Text="{Binding DeliveryStatus, Mode=OneWay}" />
+                                        <Run Text="{Binding TimestampText, Mode=OneWay}" />
                                     </TextBlock>
                                 </StackPanel>
                             </Border>
