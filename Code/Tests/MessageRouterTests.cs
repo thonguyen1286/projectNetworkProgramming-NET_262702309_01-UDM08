@@ -144,4 +144,74 @@ public class MessageRouterTests {
 
     }
 
+    [TestMethod]
+    public async Task RouteSendMessageAsync_GeneratesUniqueMessageIds() {
+
+        InMemoryMessageStore store = new InMemoryMessageStore();
+        FakeSessionSender senderMock = new FakeSessionSender();
+        senderMock.SetOnline("u1");
+        senderMock.SetOnline("u2");
+
+        MessageRouter router = new MessageRouter(store, senderMock);
+
+        UserDto sender = new UserDto {
+            UserId = "u1",
+            DisplayName = "An",
+            AvatarId = "avt-1"
+        };
+
+        SendMessageDto request1 = new SendMessageDto {
+            RecipientId = "u2",
+            Content = "Tin nhan 1"
+        };
+
+        SendMessageDto request2 = new SendMessageDto {
+            RecipientId = "u2",
+            Content = "Tin nhan 2"
+        };
+
+        MessageDto first = await router.RouteSendMessageAsync(sender, request1, "req-id-1");
+        MessageDto second = await router.RouteSendMessageAsync(sender, request2, "req-id-2");
+
+        Assert.IsTrue(first.MessageId.StartsWith("msg-", StringComparison.Ordinal));
+        Assert.IsTrue(second.MessageId.StartsWith("msg-", StringComparison.Ordinal));
+        Assert.AreNotEqual(first.MessageId, second.MessageId);
+
+    }
+
+    [TestMethod]
+    public async Task RouteSendMessageAsync_AssignsServerUtcTimestampMatchingAcceptedAck() {
+
+        InMemoryMessageStore store = new InMemoryMessageStore();
+        FakeSessionSender senderMock = new FakeSessionSender();
+        senderMock.SetOnline("u1");
+        senderMock.SetOnline("u2");
+
+        MessageRouter router = new MessageRouter(store, senderMock);
+
+        UserDto sender = new UserDto {
+            UserId = "u1",
+            DisplayName = "An",
+            AvatarId = "avt-1"
+        };
+
+        SendMessageDto request = new SendMessageDto {
+            RecipientId = "u2",
+            Content = "Kiem tra gio UTC"
+        };
+
+        DateTimeOffset beforeUtc = DateTimeOffset.UtcNow;
+        MessageDto result = await router.RouteSendMessageAsync(sender, request, "req-utc");
+        DateTimeOffset afterUtc = DateTimeOffset.UtcNow;
+
+        Assert.AreEqual(TimeSpan.Zero, result.SentAtUtc.Offset);
+        Assert.IsTrue(result.SentAtUtc >= beforeUtc && result.SentAtUtc <= afterUtc);
+
+        MessageAcceptedDto? ack = senderMock.SentPackets[1].Envelope.GetPayload<MessageAcceptedDto>();
+        Assert.IsNotNull(ack);
+        Assert.AreEqual(result.MessageId, ack.MessageId);
+        Assert.AreEqual(result.SentAtUtc, ack.SentAtUtc);
+
+    }
+
 }

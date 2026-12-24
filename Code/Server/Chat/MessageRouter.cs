@@ -24,16 +24,8 @@ public sealed class MessageRouter {
         string? requestId = null,
         CancellationToken cancellationToken = default) {
 
-        var message = new MessageDto {
-            MessageId = Guid.NewGuid().ToString("N"),
-            SenderId = sender.UserId,
-            SenderName = sender.DisplayName,
-            SenderAvatarId = sender.AvatarId,
-            RecipientId = request.RecipientId,
-            Content = request.Content,
-            SentAtUtc = DateTimeOffset.UtcNow
-
-        };
+        // cap phat MessageId duy nhat va thoi gian SentAtUtc tai Server
+        MessageDto message = MessageFactory.CreateMessage(sender, request.RecipientId, request.Content);
 
         _messageStore.Save(message);
 
