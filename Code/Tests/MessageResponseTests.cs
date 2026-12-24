@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using UDM08.Client.Services;
@@ -53,7 +54,8 @@ public sealed class MessageResponseTests
         var rejected = await second.WaitAsync(token);
         Assert.AreEqual(b.RequestId, rejected.RequestId);
         Assert.AreEqual(MessageSendStatus.Error, rejected.Status);
-        Assert.AreEqual(ErrorCode.RecipientOffline, rejected.Response.GetPayload<ErrorDto>()?.ErrorCode);
+        Assert.AreEqual("Lỗi", rejected.StatusText);
+        Assert.AreEqual(ErrorCode.RecipientOffline, rejected.Response?.GetPayload<ErrorDto>()?.ErrorCode);
         Assert.IsFalse(first.IsCompleted);
 
         var ack = new MessageAcceptedDto { MessageId = "m1", RecipientId = "u2", SentAtUtc = DateTimeOffset.UtcNow };
@@ -61,7 +63,8 @@ public sealed class MessageResponseTests
         var accepted = await first.WaitAsync(token);
         Assert.AreEqual(a.RequestId, accepted.RequestId);
         Assert.AreEqual(MessageSendStatus.Accepted, accepted.Status);
-        Assert.AreEqual("m1", accepted.Response.GetPayload<MessageAcceptedDto>()?.MessageId);
+        Assert.AreEqual("Server đã nhận", accepted.StatusText);
+        Assert.AreEqual("m1", accepted.Response?.GetPayload<MessageAcceptedDto>()?.MessageId);
     }
 
     [TestMethod]
@@ -85,5 +88,57 @@ public sealed class MessageResponseTests
         await FrameWriter.WriteFrameAsync(next.GetStream(), ChatEnvelope.CreateEmpty(PacketType.Error, old.RequestId), token);
         await FrameWriter.WriteFrameAsync(next.GetStream(), ChatEnvelope.CreateEmpty(PacketType.MessageAccepted, current.RequestId), token);
         Assert.AreEqual(MessageSendStatus.Accepted, (await send.WaitAsync(token)).Status);
+    }
+
+    [TestMethod]
+    public async Task SendMessage_TimeoutDoesNotRetryOrMatchLateAckToNextMessage()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        var token = timeout.Token;
+        await using var service = new TcpChatService();
+        using var peer = await ConnectAsync(service, token);
+        var stream = peer.GetStream();
+        var timer = Stopwatch.StartNew();
+        var waiting = service.SendMessageAsync(Message("A"), token);
+        var first = await ReadMessageAsync(stream, token);
+        var result = await waiting.WaitAsync(token);
+
+        Assert.IsTrue(timer.Elapsed >= TimeSpan.FromMilliseconds(4900));
+        Assert.AreEqual(first.RequestId, result.RequestId);
+        Assert.AreEqual(MessageSendStatus.Unconfirmed, result.Status);
+        Assert.AreEqual("Chưa xác nhận", result.StatusText);
+        Assert.IsNull(result.Response);
+        Assert.IsTrue(service.IsConnected);
+
+        // Frame tiếp theo phải là B. Nếu Client tự gửi lại A, kiểm tra này sẽ thất bại.
+        var next = service.SendMessageAsync(Message("B"), token);
+        var second = await ReadMessageAsync(stream, token);
+        Assert.AreEqual("B", second.GetPayload<SendMessageDto>()?.Content);
+        Assert.AreNotEqual(first.RequestId, second.RequestId);
+        await FrameWriter.WriteFrameAsync(stream, ChatEnvelope.CreateEmpty(PacketType.MessageAccepted, first.RequestId), token);
+        await FrameWriter.WriteFrameAsync(stream, ChatEnvelope.CreateEmpty(PacketType.Error, second.RequestId), token);
+        Assert.AreEqual(MessageSendStatus.Error, (await next.WaitAsync(token)).Status);
+        Assert.AreEqual(MessageSendStatus.Unconfirmed, result.Status);
+    }
+
+    [TestMethod]
+    public async Task SendMessage_CallerCancellationOnlyCancelsThatWait()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var cancel = new CancellationTokenSource();
+        var token = timeout.Token;
+        await using var service = new TcpChatService();
+        using var peer = await ConnectAsync(service, token);
+        var stream = peer.GetStream();
+        var first = service.SendMessageAsync(Message("A"), cancel.Token);
+        var a = await ReadMessageAsync(stream, token);
+        var second = service.SendMessageAsync(Message("B"), token);
+        var b = await ReadMessageAsync(stream, token);
+        cancel.Cancel();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => first.WaitAsync(token));
+        await FrameWriter.WriteFrameAsync(stream, ChatEnvelope.CreateEmpty(PacketType.Error, a.RequestId), token);
+        await FrameWriter.WriteFrameAsync(stream, ChatEnvelope.CreateEmpty(PacketType.MessageAccepted, b.RequestId), token);
+        Assert.AreEqual(MessageSendStatus.Accepted, (await second.WaitAsync(token)).Status);
+        Assert.IsTrue(service.IsConnected);
     }
 }

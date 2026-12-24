@@ -11,6 +11,7 @@ namespace UDM08.Client.Services;
 
 public sealed class TcpChatService : IAsyncDisposable
 {
+    private static readonly TimeSpan ResponseTimeout = TimeSpan.FromSeconds(5);
     private readonly object gate = new();
     private readonly SemaphoreSlim writeLock = new(1, 1);
     private readonly PendingRequests pending = new();
@@ -71,6 +72,10 @@ public sealed class TcpChatService : IAsyncDisposable
         await WriteAsync(socket, packet, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Gửi một lần và chờ phản hồi tối đa 5 giây sau khi ghi xong frame.
+    /// Quá hạn không đồng nghĩa với gửi thất bại nên không tự gửi lại.
+    /// </summary>
     public async Task<MessageSendResult> SendMessageAsync(
         SendMessageDto message, CancellationToken cancellationToken = default)
     {
@@ -89,8 +94,12 @@ public sealed class TcpChatService : IAsyncDisposable
         try
         {
             await WriteAsync(socket, packet, cancellationToken).ConfigureAwait(false);
-            var reply = await response.WaitAsync(cancellationToken).ConfigureAwait(false);
+            var reply = await response.WaitAsync(ResponseTimeout, cancellationToken).ConfigureAwait(false);
             return new MessageSendResult(packet.RequestId, reply);
+        }
+        catch (TimeoutException)
+        {
+            return new MessageSendResult(packet.RequestId, null);
         }
         catch (OperationCanceledException ex) when (response.IsCanceled && !cancellationToken.IsCancellationRequested)
         {
