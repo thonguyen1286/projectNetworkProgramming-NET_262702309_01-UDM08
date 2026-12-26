@@ -3,11 +3,136 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:conv="clr-namespace:UDM08.Client.Converters"
+             xmlns:models="clr-namespace:UDM08.Client.Models"
              xmlns:vm="clr-namespace:UDM08.Client.ViewModels"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:ChatViewModel}"
              d:DesignHeight="600"
              d:DesignWidth="600">
+
+    <UserControl.Resources>
+        <conv:AvatarIdToImageSourceConverter x:Key="AvatarIdToImage" />
+
+        <!-- DataTemplate bong bóng tin nhắn (SCRUM-111 + SCRUM-112 + SCRUM-113): căn trái/phải, tên tác giả, thời gian, xuống dòng tiếng Việt, Avatar tròn -->
+        <DataTemplate x:Key="MessageBubbleTemplate" DataType="{x:Type models:MessageItem}">
+            <Grid Margin="0,0,0,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Setter Property="HorizontalAlignment" Value="Left" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSentByMe}" Value="True">
+                                    <Setter Property="HorizontalAlignment" Value="Right" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+
+                    <!-- Vùng hiển thị Avatar tròn (SCRUM-113) -->
+                    <Ellipse Width="32"
+                             Height="32"
+                             VerticalAlignment="Top"
+                             Stroke="#E5E7EB"
+                             StrokeThickness="1">
+                        <Ellipse.Fill>
+                            <ImageBrush ImageSource="{Binding SenderAvatarId, Converter={StaticResource AvatarIdToImage}}"
+                                        Stretch="UniformToFill" />
+                        </Ellipse.Fill>
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Grid.Column" Value="0" />
+                                <Setter Property="Margin" Value="0,0,8,0" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSentByMe}" Value="True">
+                                        <Setter Property="Grid.Column" Value="1" />
+                                        <Setter Property="Margin" Value="8,0,0,0" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+
+                    <Border MaxWidth="460"
+                            Padding="12,8">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <!-- Tin nhắn nhận về (của người khác): căn trái, màu xám nhạt -->
+                                <Setter Property="Grid.Column" Value="1" />
+                                <Setter Property="Background" Value="#E5E7EB" />
+                                <Setter Property="CornerRadius" Value="12,12,12,4" />
+                                <Style.Triggers>
+                                    <!-- Tin nhắn gửi đi (của tôi): căn phải, màu xanh dương -->
+                                    <DataTrigger Binding="{Binding IsSentByMe}" Value="True">
+                                        <Setter Property="Grid.Column" Value="0" />
+                                        <Setter Property="Background" Value="#2563EB" />
+                                        <Setter Property="CornerRadius" Value="12,12,4,12" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+
+                        <StackPanel>
+                            <!-- Tên tác giả -->
+                            <TextBlock Text="{Binding SenderName}"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,0,3">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="#374151" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSentByMe}" Value="True">
+                                                <Setter Property="Foreground" Value="#DBEAFE" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <!-- Nội dung tin nhắn: hỗ trợ tiếng Việt có dấu và xuống dòng -->
+                            <TextBlock Text="{Binding Content}"
+                                       TextWrapping="Wrap"
+                                       FontSize="13.5"
+                                       LineHeight="20">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="#111827" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSentByMe}" Value="True">
+                                                <Setter Property="Foreground" Value="#FFFFFF" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <!-- Thời gian gửi (HH:mm) -->
+                            <TextBlock Text="{Binding TimestampText}"
+                                       FontSize="10.5"
+                                       Margin="0,4,0,0"
+                                       HorizontalAlignment="Right">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="#6B7280" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSentByMe}" Value="True">
+                                                <Setter Property="Foreground" Value="#DBEAFE" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
 
     <Grid Background="#FFFFFF">
         <Grid.RowDefinitions>
@@ -49,54 +174,8 @@
                       VerticalScrollBarVisibility="Auto"
                       Background="#F9FAFB"
                       Padding="20,16">
-            <ItemsControl ItemsSource="{Binding CurrentMessages}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Grid Margin="0,0,0,10">
-                            <Border MaxWidth="460"
-                                    CornerRadius="12"
-                                    Padding="12,8">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <!-- Tin đối phương: căn trái, màu xám nhạt -->
-                                        <Setter Property="HorizontalAlignment" Value="Left" />
-                                        <Setter Property="Background" Value="#E5E7EB" />
-                                        <Style.Triggers>
-                                            <!-- Tin của mình: căn phải, màu xanh nhạt -->
-                                            <DataTrigger Binding="{Binding IsSentByMe}" Value="True">
-                                                <Setter Property="HorizontalAlignment" Value="Right" />
-                                                <Setter Property="Background" Value="#DBEAFE" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
-
-                                <StackPanel>
-                                    <TextBlock Text="{Binding Content}"
-                                               TextWrapping="Wrap"
-                                               FontSize="13.5"
-                                               Foreground="#111827" />
-                                    <TextBlock Text="{Binding TimestampText}"
-                                               FontSize="10.5"
-                                               Margin="0,4,0,0"
-                                               HorizontalAlignment="Right">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="#6B7280" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsSentByMe}" Value="True">
-                                                        <Setter Property="Foreground" Value="#2563EB" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding CurrentMessages}"
+                          ItemTemplate="{StaticResource MessageBubbleTemplate}" />
         </ScrollViewer>
 
         <!-- Thanh nhập / gửi tin nhắn -->
