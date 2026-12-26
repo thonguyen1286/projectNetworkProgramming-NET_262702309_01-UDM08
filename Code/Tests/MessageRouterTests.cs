@@ -10,11 +10,10 @@ namespace UDM08.Tests;
 [TestClass]
 public class MessageRouterTests {
 
-    // Gia lap ISessionSender de test routing khong can mo ket noi TCP that
+    // giả lập ISessionSender để test routing không cần mở kết nối TCP thật
     private sealed class FakeSessionSender : ISessionSender {
 
         private readonly HashSet<string> _onlineUsers = new();
-
         public List<(string UserId, ChatEnvelope Envelope)> SentPackets { get; } = new();
 
         public void SetOnline(string userId) {
@@ -47,17 +46,8 @@ public class MessageRouterTests {
         senderMock.SetOnline("u2");
 
         MessageRouter router = new MessageRouter(store, senderMock);
-
-        UserDto sender = new UserDto {
-            UserId = "u1",
-            DisplayName = "An",
-            AvatarId = "avt-1"
-        };
-
-        SendMessageDto request = new SendMessageDto {
-            RecipientId = "u2",
-            Content = "Xin chao!"
-        };
+        UserDto sender = new UserDto { UserId = "u1", DisplayName = "An", AvatarId = "avt-1" };
+        SendMessageDto request = new SendMessageDto { RecipientId = "u2", Content = "Xin chao!" };
 
         MessageDto? result = await router.RouteSendMessageAsync(sender, request, "req-01");
         Assert.IsNotNull(result);
@@ -84,34 +74,76 @@ public class MessageRouterTests {
     }
 
     [TestMethod]
-    public async Task RouteSendMessageAsync_WhenRecipientOffline_StillSavesAndSendsAcceptedToSender() {
+    public async Task RouteSendMessageAsync_WhenRecipientOffline_ReturnsRecipientOfflineError() {
 
         InMemoryMessageStore store = new InMemoryMessageStore();
         FakeSessionSender senderMock = new FakeSessionSender();
         senderMock.SetOnline("u1");
 
         MessageRouter router = new MessageRouter(store, senderMock);
-
-        UserDto sender = new UserDto {
-            UserId = "u1",
-            DisplayName = "An",
-            AvatarId = "avt-1"
-        };
-
-        SendMessageDto request = new SendMessageDto {
-            RecipientId = "u2",
-            Content = "Ban co do khong?"
-        };
+        UserDto sender = new UserDto { UserId = "u1", DisplayName = "An", AvatarId = "avt-1" };
+        SendMessageDto request = new SendMessageDto { RecipientId = "u2", Content = "Ban co do khong?" };
 
         MessageDto? result = await router.RouteSendMessageAsync(sender, request, "req-02");
-        Assert.IsNotNull(result);
 
-        Assert.IsNotNull(store.GetById(result.MessageId));
-
+        Assert.IsNull(result);
+        Assert.HasCount(0, store.GetConversationMessage("u1", "u2"));
         Assert.HasCount(1, senderMock.SentPackets);
         Assert.AreEqual("u1", senderMock.SentPackets[0].UserId);
-        Assert.AreEqual(PacketType.MessageAccepted, senderMock.SentPackets[0].Envelope.Type);
+        Assert.AreEqual(PacketType.Error, senderMock.SentPackets[0].Envelope.Type);
         Assert.AreEqual("req-02", senderMock.SentPackets[0].Envelope.RequestId);
+
+        ErrorDto? error = senderMock.SentPackets[0].Envelope.GetPayload<ErrorDto>();
+        Assert.IsNotNull(error);
+        Assert.AreEqual(ErrorCode.RecipientOffline, error.ErrorCode);
+
+    }
+
+    [TestMethod]
+    public async Task RouteSendMessageAsync_WhenRecipientEmpty_ReturnsMissingRequiredFieldError() {
+
+        InMemoryMessageStore store = new InMemoryMessageStore();
+        FakeSessionSender senderMock = new FakeSessionSender();
+        senderMock.SetOnline("u1");
+
+        MessageRouter router = new MessageRouter(store, senderMock);
+        UserDto sender = new UserDto { UserId = "u1", DisplayName = "An", AvatarId = "avt-1" };
+        SendMessageDto request = new SendMessageDto { RecipientId = "   ", Content = "Xin chao!" };
+
+        MessageDto? result = await router.RouteSendMessageAsync(sender, request, "req-no-recipient");
+
+        Assert.IsNull(result);
+        Assert.HasCount(1, senderMock.SentPackets);
+        Assert.AreEqual(PacketType.Error, senderMock.SentPackets[0].Envelope.Type);
+
+        ErrorDto? error = senderMock.SentPackets[0].Envelope.GetPayload<ErrorDto>();
+        Assert.IsNotNull(error);
+        Assert.AreEqual(ErrorCode.MissingRequiredField, error.ErrorCode);
+        Assert.AreEqual("req-no-recipient", error.RequestId);
+
+    }
+
+    [TestMethod]
+    public async Task RouteSendMessageAsync_WhenSendingToSelf_ReturnsCannotMessageSelfError() {
+
+        InMemoryMessageStore store = new InMemoryMessageStore();
+        FakeSessionSender senderMock = new FakeSessionSender();
+        senderMock.SetOnline("u1");
+
+        MessageRouter router = new MessageRouter(store, senderMock);
+        UserDto sender = new UserDto { UserId = "u1", DisplayName = "An", AvatarId = "avt-1" };
+        SendMessageDto request = new SendMessageDto { RecipientId = "u1", Content = "Tu nhan cho minh" };
+
+        MessageDto? result = await router.RouteSendMessageAsync(sender, request, "req-self");
+
+        Assert.IsNull(result);
+        Assert.HasCount(0, store.GetConversationMessage("u1", "u1"));
+        Assert.HasCount(1, senderMock.SentPackets);
+        Assert.AreEqual(PacketType.Error, senderMock.SentPackets[0].Envelope.Type);
+
+        ErrorDto? error = senderMock.SentPackets[0].Envelope.GetPayload<ErrorDto>();
+        Assert.IsNotNull(error);
+        Assert.AreEqual(ErrorCode.CannotMessageSelf, error.ErrorCode);
 
     }
 
@@ -124,17 +156,8 @@ public class MessageRouterTests {
         senderMock.SetOnline("u2");
 
         MessageRouter router = new MessageRouter(store, senderMock);
-
-        UserDto sender = new UserDto {
-            UserId = "u1",
-            DisplayName = "Minh",
-            AvatarId = "avt-9"
-        };
-
-        SendMessageDto request = new SendMessageDto {
-            RecipientId = "u2",
-            Content = "Test thong tin nguoi gui"
-        };
+        UserDto sender = new UserDto { UserId = "u1", DisplayName = "Minh", AvatarId = "avt-9" };
+        SendMessageDto request = new SendMessageDto { RecipientId = "u2", Content = "Test thong tin nguoi gui" };
 
         MessageDto? result = await router.RouteSendMessageAsync(sender, request, "req-03");
         Assert.IsNotNull(result);
@@ -154,25 +177,10 @@ public class MessageRouterTests {
         senderMock.SetOnline("u2");
 
         MessageRouter router = new MessageRouter(store, senderMock);
+        UserDto sender = new UserDto { UserId = "u1", DisplayName = "An", AvatarId = "avt-1" };
 
-        UserDto sender = new UserDto {
-            UserId = "u1",
-            DisplayName = "An",
-            AvatarId = "avt-1"
-        };
-
-        SendMessageDto request1 = new SendMessageDto {
-            RecipientId = "u2",
-            Content = "Tin nhan 1"
-        };
-
-        SendMessageDto request2 = new SendMessageDto {
-            RecipientId = "u2",
-            Content = "Tin nhan 2"
-        };
-
-        MessageDto? first = await router.RouteSendMessageAsync(sender, request1, "req-id-1");
-        MessageDto? second = await router.RouteSendMessageAsync(sender, request2, "req-id-2");
+        MessageDto? first = await router.RouteSendMessageAsync(sender, new SendMessageDto { RecipientId = "u2", Content = "Tin nhan 1" }, "req-id-1");
+        MessageDto? second = await router.RouteSendMessageAsync(sender, new SendMessageDto { RecipientId = "u2", Content = "Tin nhan 2" }, "req-id-2");
 
         Assert.IsNotNull(first);
         Assert.IsNotNull(second);
@@ -191,17 +199,8 @@ public class MessageRouterTests {
         senderMock.SetOnline("u2");
 
         MessageRouter router = new MessageRouter(store, senderMock);
-
-        UserDto sender = new UserDto {
-            UserId = "u1",
-            DisplayName = "An",
-            AvatarId = "avt-1"
-        };
-
-        SendMessageDto request = new SendMessageDto {
-            RecipientId = "u2",
-            Content = "Kiem tra gio UTC"
-        };
+        UserDto sender = new UserDto { UserId = "u1", DisplayName = "An", AvatarId = "avt-1" };
+        SendMessageDto request = new SendMessageDto { RecipientId = "u2", Content = "Kiem tra gio UTC" };
 
         DateTimeOffset beforeUtc = DateTimeOffset.UtcNow;
         MessageDto? result = await router.RouteSendMessageAsync(sender, request, "req-utc");
@@ -227,17 +226,8 @@ public class MessageRouterTests {
         senderMock.SetOnline("u2");
 
         MessageRouter router = new MessageRouter(store, senderMock);
-
-        UserDto sender = new UserDto {
-            UserId = "u1",
-            DisplayName = "An",
-            AvatarId = "avt-1"
-        };
-
-        SendMessageDto request = new SendMessageDto {
-            RecipientId = "u2",
-            Content = "   "
-        };
+        UserDto sender = new UserDto { UserId = "u1", DisplayName = "An", AvatarId = "avt-1" };
+        SendMessageDto request = new SendMessageDto { RecipientId = "u2", Content = "   " };
 
         MessageDto? result = await router.RouteSendMessageAsync(sender, request, "req-empty");
 
@@ -265,13 +255,7 @@ public class MessageRouterTests {
         senderMock.SetOnline("u2");
 
         MessageRouter router = new MessageRouter(store, senderMock);
-
-        UserDto sender = new UserDto {
-            UserId = "u1",
-            DisplayName = "An",
-            AvatarId = "avt-1"
-        };
-
+        UserDto sender = new UserDto { UserId = "u1", DisplayName = "An", AvatarId = "avt-1" };
         SendMessageDto request = new SendMessageDto {
             RecipientId = "u2",
             Content = new string('a', ProtocolConstants.MaxMessageLength + 1)
@@ -302,13 +286,7 @@ public class MessageRouterTests {
         senderMock.SetOnline("u2");
 
         MessageRouter router = new MessageRouter(store, senderMock);
-
-        UserDto sender = new UserDto {
-            UserId = "u1",
-            DisplayName = "An",
-            AvatarId = "avt-1"
-        };
-
+        UserDto sender = new UserDto { UserId = "u1", DisplayName = "An", AvatarId = "avt-1" };
         SendMessageDto request = new SendMessageDto {
             RecipientId = "u2",
             Content = new string('a', ProtocolConstants.MaxMessageLength)

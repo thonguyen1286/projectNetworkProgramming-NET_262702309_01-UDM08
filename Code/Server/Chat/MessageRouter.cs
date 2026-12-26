@@ -8,11 +8,9 @@ namespace Server.Chat;
 public sealed class MessageRouter {
 
     private readonly InMemoryMessageStore _messageStore;
-
     private readonly ISessionSender _sessionSender;
 
-    public MessageRouter(
-        InMemoryMessageStore messageStore, ISessionSender sessionSender) {
+    public MessageRouter(InMemoryMessageStore messageStore, ISessionSender sessionSender) {
 
         _messageStore = messageStore;
         _sessionSender = sessionSender;
@@ -29,10 +27,25 @@ public sealed class MessageRouter {
             ? Guid.NewGuid().ToString("N")
             : requestId;
 
-        // Validate truoc khi luu de tranh tin loi lot vao RAM
+        // validate trước khi lưu để tránh tin lỗi lọt vào RAM
         if (request == null) {
 
             await SendErrorAsync(sender.UserId, ErrorCode.InvalidPayload, safeRequestId, cancellationToken);
+            return null;
+
+        }
+
+        string recipientId = request.RecipientId?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(recipientId)) {
+
+            await SendErrorAsync(sender.UserId, ErrorCode.MissingRequiredField, safeRequestId, cancellationToken);
+            return null;
+
+        }
+
+        if (string.Equals(sender.UserId, recipientId, StringComparison.Ordinal)) {
+
+            await SendErrorAsync(sender.UserId, ErrorCode.CannotMessageSelf, safeRequestId, cancellationToken);
             return null;
 
         }
@@ -51,18 +64,20 @@ public sealed class MessageRouter {
 
         }
 
-        MessageDto message = MessageFactory.CreateMessage(sender, request.RecipientId, request.Content);
+        if (!_sessionSender.IsOnline(recipientId)) {
 
-        _messageStore.Save(message);
-
-        if (_sessionSender.IsOnline(request.RecipientId)) {
-
-            ChatEnvelope receivedEnvelope = ChatEnvelope.Create(PacketType.MessageReceived, message, safeRequestId);
-            await _sessionSender.SendAsync(request.RecipientId, receivedEnvelope, cancellationToken);
+            await SendErrorAsync(sender.UserId, ErrorCode.RecipientOffline, safeRequestId, cancellationToken);
+            return null;
 
         }
 
-        // Tra ACK kem dung RequestId de Client ghep trang thai tin da gui
+        MessageDto message = MessageFactory.CreateMessage(sender, recipientId, request.Content);
+        _messageStore.Save(message);
+
+        ChatEnvelope receivedEnvelope = ChatEnvelope.Create(PacketType.MessageReceived, message, safeRequestId);
+        await _sessionSender.SendAsync(recipientId, receivedEnvelope, cancellationToken);
+
+        // trả ACK kèm đúng RequestId để Client ghép trạng thái tin đã gửi
         if (_sessionSender.IsOnline(sender.UserId)) {
 
             MessageAcceptedDto accepted = new MessageAcceptedDto {
@@ -86,11 +101,7 @@ public sealed class MessageRouter {
         string requestId,
         CancellationToken cancellationToken) {
 
-        if (!_sessionSender.IsOnline(userId)) {
-
-            return;
-
-        }
+        if (!_sessionSender.IsOnline(userId)) return;
 
         ErrorDto error = ErrorDto.Create(errorCode, requestId);
         ChatEnvelope errorEnvelope = ChatEnvelope.Create(PacketType.Error, error, requestId);
