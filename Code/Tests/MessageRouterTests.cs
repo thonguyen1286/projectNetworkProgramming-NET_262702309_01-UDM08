@@ -3,13 +3,14 @@ using Server.Chat;
 using UDM08.Shared.DTOs;
 using UDM08.Shared.Enums;
 using UDM08.Shared.Packets;
+using UDM08.Shared.Protocol;
 
 namespace UDM08.Tests;
 
 [TestClass]
 public class MessageRouterTests {
 
-    // class gia lap ISessionSender de test khong can mo ket noi TCP that
+    // Gia lap ISessionSender de test routing khong can mo ket noi TCP that
     private sealed class FakeSessionSender : ISessionSender {
 
         private readonly HashSet<string> _onlineUsers = new();
@@ -58,14 +59,13 @@ public class MessageRouterTests {
             Content = "Xin chao!"
         };
 
-        MessageDto result = await router.RouteSendMessageAsync(sender, request, "req-01");
+        MessageDto? result = await router.RouteSendMessageAsync(sender, request, "req-01");
+        Assert.IsNotNull(result);
 
-        // kiem tra da luu vao RAM
         MessageDto? saved = store.GetById(result.MessageId);
         Assert.IsNotNull(saved);
         Assert.AreEqual("Xin chao!", saved.Content);
 
-        // phai gui du 2 goi: MessageReceived cho u2 va MessageAccepted cho u1
         Assert.HasCount(2, senderMock.SentPackets);
 
         Assert.AreEqual("u2", senderMock.SentPackets[0].UserId);
@@ -103,11 +103,11 @@ public class MessageRouterTests {
             Content = "Ban co do khong?"
         };
 
-        MessageDto result = await router.RouteSendMessageAsync(sender, request, "req-02");
+        MessageDto? result = await router.RouteSendMessageAsync(sender, request, "req-02");
+        Assert.IsNotNull(result);
 
         Assert.IsNotNull(store.GetById(result.MessageId));
 
-        // u2 offline nen chi gui 1 goi MessageAccepted ve cho u1
         Assert.HasCount(1, senderMock.SentPackets);
         Assert.AreEqual("u1", senderMock.SentPackets[0].UserId);
         Assert.AreEqual(PacketType.MessageAccepted, senderMock.SentPackets[0].Envelope.Type);
@@ -136,7 +136,8 @@ public class MessageRouterTests {
             Content = "Test thong tin nguoi gui"
         };
 
-        MessageDto result = await router.RouteSendMessageAsync(sender, request, "req-03");
+        MessageDto? result = await router.RouteSendMessageAsync(sender, request, "req-03");
+        Assert.IsNotNull(result);
 
         Assert.AreEqual("u1", result.SenderId);
         Assert.AreEqual("Minh", result.SenderName);
@@ -170,9 +171,11 @@ public class MessageRouterTests {
             Content = "Tin nhan 2"
         };
 
-        MessageDto first = await router.RouteSendMessageAsync(sender, request1, "req-id-1");
-        MessageDto second = await router.RouteSendMessageAsync(sender, request2, "req-id-2");
+        MessageDto? first = await router.RouteSendMessageAsync(sender, request1, "req-id-1");
+        MessageDto? second = await router.RouteSendMessageAsync(sender, request2, "req-id-2");
 
+        Assert.IsNotNull(first);
+        Assert.IsNotNull(second);
         Assert.IsTrue(first.MessageId.StartsWith("msg-", StringComparison.Ordinal));
         Assert.IsTrue(second.MessageId.StartsWith("msg-", StringComparison.Ordinal));
         Assert.AreNotEqual(first.MessageId, second.MessageId);
@@ -201,9 +204,10 @@ public class MessageRouterTests {
         };
 
         DateTimeOffset beforeUtc = DateTimeOffset.UtcNow;
-        MessageDto result = await router.RouteSendMessageAsync(sender, request, "req-utc");
+        MessageDto? result = await router.RouteSendMessageAsync(sender, request, "req-utc");
         DateTimeOffset afterUtc = DateTimeOffset.UtcNow;
 
+        Assert.IsNotNull(result);
         Assert.AreEqual(TimeSpan.Zero, result.SentAtUtc.Offset);
         Assert.IsTrue(result.SentAtUtc >= beforeUtc && result.SentAtUtc <= afterUtc);
 
@@ -211,6 +215,111 @@ public class MessageRouterTests {
         Assert.IsNotNull(ack);
         Assert.AreEqual(result.MessageId, ack.MessageId);
         Assert.AreEqual(result.SentAtUtc, ack.SentAtUtc);
+
+    }
+
+    [TestMethod]
+    public async Task RouteSendMessageAsync_WhenContentEmptyOrWhitespace_ReturnsEmptyMessageError() {
+
+        InMemoryMessageStore store = new InMemoryMessageStore();
+        FakeSessionSender senderMock = new FakeSessionSender();
+        senderMock.SetOnline("u1");
+        senderMock.SetOnline("u2");
+
+        MessageRouter router = new MessageRouter(store, senderMock);
+
+        UserDto sender = new UserDto {
+            UserId = "u1",
+            DisplayName = "An",
+            AvatarId = "avt-1"
+        };
+
+        SendMessageDto request = new SendMessageDto {
+            RecipientId = "u2",
+            Content = "   "
+        };
+
+        MessageDto? result = await router.RouteSendMessageAsync(sender, request, "req-empty");
+
+        Assert.IsNull(result);
+        Assert.HasCount(0, store.GetConversationMessage("u1", "u2"));
+        Assert.HasCount(1, senderMock.SentPackets);
+
+        Assert.AreEqual("u1", senderMock.SentPackets[0].UserId);
+        Assert.AreEqual(PacketType.Error, senderMock.SentPackets[0].Envelope.Type);
+        Assert.AreEqual("req-empty", senderMock.SentPackets[0].Envelope.RequestId);
+
+        ErrorDto? error = senderMock.SentPackets[0].Envelope.GetPayload<ErrorDto>();
+        Assert.IsNotNull(error);
+        Assert.AreEqual(ErrorCode.EmptyMessage, error.ErrorCode);
+        Assert.AreEqual("req-empty", error.RequestId);
+
+    }
+
+    [TestMethod]
+    public async Task RouteSendMessageAsync_WhenContentExceeds4000Chars_ReturnsMessageTooLongError() {
+
+        InMemoryMessageStore store = new InMemoryMessageStore();
+        FakeSessionSender senderMock = new FakeSessionSender();
+        senderMock.SetOnline("u1");
+        senderMock.SetOnline("u2");
+
+        MessageRouter router = new MessageRouter(store, senderMock);
+
+        UserDto sender = new UserDto {
+            UserId = "u1",
+            DisplayName = "An",
+            AvatarId = "avt-1"
+        };
+
+        SendMessageDto request = new SendMessageDto {
+            RecipientId = "u2",
+            Content = new string('a', ProtocolConstants.MaxMessageLength + 1)
+        };
+
+        MessageDto? result = await router.RouteSendMessageAsync(sender, request, "req-too-long");
+
+        Assert.IsNull(result);
+        Assert.HasCount(0, store.GetConversationMessage("u1", "u2"));
+        Assert.HasCount(1, senderMock.SentPackets);
+
+        Assert.AreEqual("u1", senderMock.SentPackets[0].UserId);
+        Assert.AreEqual(PacketType.Error, senderMock.SentPackets[0].Envelope.Type);
+
+        ErrorDto? error = senderMock.SentPackets[0].Envelope.GetPayload<ErrorDto>();
+        Assert.IsNotNull(error);
+        Assert.AreEqual(ErrorCode.MessageTooLong, error.ErrorCode);
+        Assert.AreEqual("req-too-long", error.RequestId);
+
+    }
+
+    [TestMethod]
+    public async Task RouteSendMessageAsync_WhenContentExactly4000Chars_Succeeds() {
+
+        InMemoryMessageStore store = new InMemoryMessageStore();
+        FakeSessionSender senderMock = new FakeSessionSender();
+        senderMock.SetOnline("u1");
+        senderMock.SetOnline("u2");
+
+        MessageRouter router = new MessageRouter(store, senderMock);
+
+        UserDto sender = new UserDto {
+            UserId = "u1",
+            DisplayName = "An",
+            AvatarId = "avt-1"
+        };
+
+        SendMessageDto request = new SendMessageDto {
+            RecipientId = "u2",
+            Content = new string('a', ProtocolConstants.MaxMessageLength)
+        };
+
+        MessageDto? result = await router.RouteSendMessageAsync(sender, request, "req-boundary-4000");
+
+        Assert.IsNotNull(result);
+        Assert.HasCount(1, store.GetConversationMessage("u1", "u2"));
+        Assert.HasCount(2, senderMock.SentPackets);
+        Assert.AreEqual(PacketType.MessageAccepted, senderMock.SentPackets[1].Envelope.Type);
 
     }
 
