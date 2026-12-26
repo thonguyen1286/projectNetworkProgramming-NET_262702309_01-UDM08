@@ -11,7 +11,7 @@
              d:DesignWidth="600">
 
     <UserControl.Resources>
-        <!-- DataTemplate bong bóng tin nhắn (SCRUM-111): căn trái/phải theo người gửi -->
+        <!-- DataTemplate bong bóng tin nhắn (SCRUM-111 + SCRUM-112): căn trái/phải, tên tác giả, thời gian, xuống dòng tiếng Việt -->
         <DataTemplate x:Key="MessageBubbleTemplate" DataType="{x:Type models:MessageItem}">
             <Grid Margin="0,0,0,10">
                 <Border MaxWidth="460"
@@ -33,20 +33,58 @@
                         </Style>
                     </Border.Style>
 
-                    <TextBlock Text="{Binding Content}"
-                               TextWrapping="Wrap"
-                               FontSize="13.5">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="#111827" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsSentByMe}" Value="True">
-                                        <Setter Property="Foreground" Value="#FFFFFF" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                    <StackPanel>
+                        <!-- Tên tác giả -->
+                        <TextBlock Text="{Binding SenderName}"
+                                   FontSize="11.5"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,3">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="#374151" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSentByMe}" Value="True">
+                                            <Setter Property="Foreground" Value="#DBEAFE" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <!-- Nội dung tin nhắn: hỗ trợ tiếng Việt có dấu và xuống dòng -->
+                        <TextBlock Text="{Binding Content}"
+                                   TextWrapping="Wrap"
+                                   FontSize="13.5"
+                                   LineHeight="20">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="#111827" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSentByMe}" Value="True">
+                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <!-- Thời gian gửi (HH:mm) -->
+                        <TextBlock Text="{Binding TimestampText}"
+                                   FontSize="10.5"
+                                   Margin="0,4,0,0"
+                                   HorizontalAlignment="Right">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="#6B7280" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSentByMe}" Value="True">
+                                            <Setter Property="Foreground" Value="#DBEAFE" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
                 </Border>
             </Grid>
         </DataTemplate>
