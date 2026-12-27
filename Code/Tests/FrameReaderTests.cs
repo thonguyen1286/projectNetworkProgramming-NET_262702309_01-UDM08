@@ -430,6 +430,7 @@ public class FrameReaderTests
             RecipientId = "u-02",
             Content = new string('a', paddingLength)
         }, "max-64k");
+        exactEnvelope.TimestampUtc = template.TimestampUtc;
 
         byte[] frame = FrameWriter.BuildFrame(exactEnvelope);
         Assert.HasCount(ProtocolConstants.LengthPrefixSize + ProtocolConstants.MaxPayloadSizeBytes, frame);
