@@ -18,7 +18,7 @@ public sealed class MessageRouter {
     }
 
     public async Task<MessageDto?> RouteSendMessageAsync(
-        UserDto sender,
+        UserDto? sender,
         SendMessageDto? request,
         string? requestId = null,
         CancellationToken cancellationToken = default) {
@@ -27,10 +27,17 @@ public sealed class MessageRouter {
             ? Guid.NewGuid().ToString("N")
             : requestId;
 
+        UserDto? authenticatedSender = SenderIdentityGuard.ResolveAuthenticatedSender(sender);
+        if (authenticatedSender == null) {
+
+            return null;
+
+        }
+
         // validate trước khi lưu để tránh tin lỗi lọt vào RAM
         if (request == null) {
 
-            await SendErrorAsync(sender.UserId, ErrorCode.InvalidPayload, safeRequestId, cancellationToken);
+            await SendErrorAsync(authenticatedSender.UserId, ErrorCode.InvalidPayload, safeRequestId, cancellationToken);
             return null;
 
         }
@@ -38,47 +45,47 @@ public sealed class MessageRouter {
         string recipientId = request.RecipientId?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(recipientId)) {
 
-            await SendErrorAsync(sender.UserId, ErrorCode.MissingRequiredField, safeRequestId, cancellationToken);
+            await SendErrorAsync(authenticatedSender.UserId, ErrorCode.MissingRequiredField, safeRequestId, cancellationToken);
             return null;
 
         }
 
-        if (string.Equals(sender.UserId, recipientId, StringComparison.Ordinal)) {
+        if (string.Equals(authenticatedSender.UserId, recipientId, StringComparison.Ordinal)) {
 
-            await SendErrorAsync(sender.UserId, ErrorCode.CannotMessageSelf, safeRequestId, cancellationToken);
+            await SendErrorAsync(authenticatedSender.UserId, ErrorCode.CannotMessageSelf, safeRequestId, cancellationToken);
             return null;
 
         }
 
         if (string.IsNullOrWhiteSpace(request.Content)) {
 
-            await SendErrorAsync(sender.UserId, ErrorCode.EmptyMessage, safeRequestId, cancellationToken);
+            await SendErrorAsync(authenticatedSender.UserId, ErrorCode.EmptyMessage, safeRequestId, cancellationToken);
             return null;
 
         }
 
         if (request.Content.Length > ProtocolConstants.MaxMessageLength) {
 
-            await SendErrorAsync(sender.UserId, ErrorCode.MessageTooLong, safeRequestId, cancellationToken);
+            await SendErrorAsync(authenticatedSender.UserId, ErrorCode.MessageTooLong, safeRequestId, cancellationToken);
             return null;
 
         }
 
         if (!_sessionSender.IsOnline(recipientId)) {
 
-            await SendErrorAsync(sender.UserId, ErrorCode.RecipientOffline, safeRequestId, cancellationToken);
+            await SendErrorAsync(authenticatedSender.UserId, ErrorCode.RecipientOffline, safeRequestId, cancellationToken);
             return null;
 
         }
 
-        MessageDto message = MessageFactory.CreateMessage(sender, recipientId, request.Content);
+        MessageDto message = MessageFactory.CreateMessage(authenticatedSender, recipientId, request.Content);
         _messageStore.Save(message);
 
         ChatEnvelope receivedEnvelope = ChatEnvelope.Create(PacketType.MessageReceived, message, safeRequestId);
         await _sessionSender.SendAsync(recipientId, receivedEnvelope, cancellationToken);
 
         // trả ACK kèm đúng RequestId để Client ghép trạng thái tin đã gửi
-        if (_sessionSender.IsOnline(sender.UserId)) {
+        if (_sessionSender.IsOnline(authenticatedSender.UserId)) {
 
             MessageAcceptedDto accepted = new MessageAcceptedDto {
                 MessageId = message.MessageId,
@@ -87,11 +94,50 @@ public sealed class MessageRouter {
             };
 
             ChatEnvelope acceptedEnvelope = ChatEnvelope.Create(PacketType.MessageAccepted, accepted, safeRequestId);
-            await _sessionSender.SendAsync(sender.UserId, acceptedEnvelope, cancellationToken);
+            await _sessionSender.SendAsync(authenticatedSender.UserId, acceptedEnvelope, cancellationToken);
 
         }
 
         return message;
+
+    }
+
+    public async Task<bool> RouteTypingIndicatorAsync(
+        UserDto? sender,
+        TypingIndicatorDto? request,
+        string? requestId = null,
+        CancellationToken cancellationToken = default) {
+
+        UserDto? authenticatedSender = SenderIdentityGuard.ResolveAuthenticatedSender(sender);
+        if (authenticatedSender == null || request == null) {
+
+            return false;
+
+        }
+
+        string recipientId = request.RecipientId?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(recipientId) || string.Equals(authenticatedSender.UserId, recipientId, StringComparison.Ordinal)) {
+
+            return false;
+
+        }
+
+        if (!_sessionSender.IsOnline(recipientId)) {
+
+            return false;
+
+        }
+
+        // luôn ghi đè SenderId bằng phiên thật trên Server trước khi chuyển tiếp
+        TypingIndicatorDto sanitized = new TypingIndicatorDto {
+            SenderId = authenticatedSender.UserId,
+            RecipientId = recipientId,
+            IsTyping = request.IsTyping
+        };
+
+        ChatEnvelope typingEnvelope = ChatEnvelope.Create(PacketType.TypingIndicator, sanitized, requestId);
+        await _sessionSender.SendAsync(recipientId, typingEnvelope, cancellationToken);
+        return true;
 
     }
 
