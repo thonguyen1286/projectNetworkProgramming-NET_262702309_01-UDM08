@@ -9,11 +9,16 @@ public sealed class MessageRouter {
 
     private readonly InMemoryMessageStore _messageStore;
     private readonly ISessionSender _sessionSender;
+    private readonly Action<string> _securityLogger;
 
-    public MessageRouter(InMemoryMessageStore messageStore, ISessionSender sessionSender) {
+    public MessageRouter(
+        InMemoryMessageStore messageStore,
+        ISessionSender sessionSender,
+        Action<string>? securityLogger = null) {
 
         _messageStore = messageStore;
         _sessionSender = sessionSender;
+        _securityLogger = securityLogger ?? Console.WriteLine;
 
     }
 
@@ -21,7 +26,8 @@ public sealed class MessageRouter {
         UserDto? sender,
         SendMessageDto? request,
         string? requestId = null,
-        CancellationToken cancellationToken = default) {
+        CancellationToken cancellationToken = default,
+        string? claimedSenderId = null) {
 
         string safeRequestId = string.IsNullOrWhiteSpace(requestId)
             ? Guid.NewGuid().ToString("N")
@@ -30,6 +36,15 @@ public sealed class MessageRouter {
         UserDto? authenticatedSender = SenderIdentityGuard.ResolveAuthenticatedSender(sender);
         if (authenticatedSender == null) {
 
+            return null;
+
+        }
+
+        // phát hiện giả mạo SenderId thì ghi log và từ chối ngay
+        if (SenderIdentityGuard.IsSpoofedSenderId(authenticatedSender.UserId, claimedSenderId)) {
+
+            _securityLogger($"[SECURITY] Từ chối SendMessage giả mạo SenderId: phiên thật='{authenticatedSender.UserId}', khai báo='{claimedSenderId}', RequestId='{safeRequestId}'");
+            await SendErrorAsync(authenticatedSender.UserId, ErrorCode.InvalidPayload, safeRequestId, cancellationToken);
             return null;
 
         }
@@ -115,6 +130,18 @@ public sealed class MessageRouter {
 
         }
 
+        string safeRequestId = string.IsNullOrWhiteSpace(requestId)
+            ? Guid.NewGuid().ToString("N")
+            : requestId;
+
+        if (SenderIdentityGuard.IsSpoofedSenderId(authenticatedSender.UserId, request.SenderId)) {
+
+            _securityLogger($"[SECURITY] Từ chối TypingIndicator giả mạo SenderId: phiên thật='{authenticatedSender.UserId}', khai báo='{request.SenderId}', RequestId='{safeRequestId}'");
+            await SendErrorAsync(authenticatedSender.UserId, ErrorCode.InvalidPayload, safeRequestId, cancellationToken);
+            return false;
+
+        }
+
         string recipientId = request.RecipientId?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(recipientId) || string.Equals(authenticatedSender.UserId, recipientId, StringComparison.Ordinal)) {
 
@@ -128,14 +155,13 @@ public sealed class MessageRouter {
 
         }
 
-        // luôn ghi đè SenderId bằng phiên thật trên Server trước khi chuyển tiếp
         TypingIndicatorDto sanitized = new TypingIndicatorDto {
             SenderId = authenticatedSender.UserId,
             RecipientId = recipientId,
             IsTyping = request.IsTyping
         };
 
-        ChatEnvelope typingEnvelope = ChatEnvelope.Create(PacketType.TypingIndicator, sanitized, requestId);
+        ChatEnvelope typingEnvelope = ChatEnvelope.Create(PacketType.TypingIndicator, sanitized, safeRequestId);
         await _sessionSender.SendAsync(recipientId, typingEnvelope, cancellationToken);
         return true;
 
