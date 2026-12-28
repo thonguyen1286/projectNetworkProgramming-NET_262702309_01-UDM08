@@ -111,8 +111,8 @@
                                 </TextBlock.Style>
                             </TextBlock>
 
-                            <!-- Thời gian gửi (HH:mm) -->
-                            <TextBlock Text="{Binding TimestampText}"
+                            <!-- Trạng thái gửi và thời gian của từng tin nhắn -->
+                            <TextBlock TextWrapping="Wrap"
                                        FontSize="10.5"
                                        Margin="0,4,0,0"
                                        HorizontalAlignment="Right">
@@ -126,6 +126,8 @@
                                         </Style.Triggers>
                                     </Style>
                                 </TextBlock.Style>
+                                <Run Text="{Binding DeliveryStatus, Mode=OneWay}" />
+                                <Run Text="{Binding TimestampText, Mode=OneWay}" />
                             </TextBlock>
                         </StackPanel>
                     </Border>
@@ -165,6 +167,10 @@
                             </Style.Triggers>
                         </Style>
                     </TextBlock.Style>
+                </TextBlock>
+                <TextBlock FontSize="12" Foreground="#475569" TextWrapping="Wrap">
+                    <Run Text="{Binding NetworkStatus, Mode=OneWay}" />
+                    <Run Text="{Binding TypingStatus, Mode=OneWay}" />
                 </TextBlock>
             </StackPanel>
         </Border>
