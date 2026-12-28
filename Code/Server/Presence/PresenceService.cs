@@ -155,7 +155,7 @@ public sealed class PresenceService
 
             createdUser = new UserDto
             {
-                UserId = Guid.NewGuid().ToString("N"),
+                UserId = WelcomePacketFactory.CreateSessionUserId(),
                 DisplayName = normalizedName,
                 AvatarId = normalizedAvatarId,
                 IsOnline = true
@@ -168,31 +168,13 @@ public sealed class PresenceService
             snapshot = BuildOnlineUsersSnapshotLocked();
         }
 
-        // 4. Tạo gói Welcome trả về người gửi và gói UserListChanged (Joined) để phát cho người khác.
-        var welcomeDto = new WelcomeDto
-        {
-            UserId = createdUser.UserId,
-            DisplayName = createdUser.DisplayName,
-            AvatarId = createdUser.AvatarId,
-            OnlineUsers = snapshot
-        };
-
-        ChatEnvelope welcomeEnvelope = ChatEnvelope.Create(
-            PacketType.Welcome,
-            welcomeDto,
-            resolvedRequestId);
-
-        var joinedDto = new UserListChangedDto
-        {
-            ChangeType = UserListChangeType.Joined,
-            ChangedUser = CloneUser(createdUser),
-            OnlineUsers = CloneUsers(snapshot)
-        };
-
-        ChatEnvelope joinedEnvelope = ChatEnvelope.Create(PacketType.UserListChanged, joinedDto);
+        // 4. Tạo gói Welcome kèm UserId phiên + danh sách online ban đầu và gói UserListChanged (Joined) (SCRUM-137).
+        WelcomeDto welcomeDto = WelcomePacketFactory.CreateWelcomeDto(createdUser, snapshot);
+        ChatEnvelope welcomeEnvelope = WelcomePacketFactory.CreateWelcomeEnvelope(welcomeDto, resolvedRequestId);
+        ChatEnvelope joinedEnvelope = WelcomePacketFactory.CreateUserJoinedEnvelope(createdUser, snapshot);
 
         return HelloHandlingResult.Success(
-            CloneUser(createdUser),
+            WelcomePacketFactory.CloneUser(createdUser),
             welcomeDto,
             welcomeEnvelope,
             joinedEnvelope);
@@ -328,23 +310,9 @@ public sealed class PresenceService
     {
         return _usersByUserId.Values
             .OrderBy(u => u.DisplayName, StringComparer.CurrentCultureIgnoreCase)
-            .Select(CloneUser)
+            .Select(WelcomePacketFactory.CloneUser)
             .ToList();
     }
 
-    private static UserDto CloneUser(UserDto source)
-    {
-        return new UserDto
-        {
-            UserId = source.UserId,
-            DisplayName = source.DisplayName,
-            AvatarId = source.AvatarId,
-            IsOnline = source.IsOnline
-        };
-    }
-
-    private static List<UserDto> CloneUsers(IEnumerable<UserDto> users)
-    {
-        return users.Select(CloneUser).ToList();
-    }
+    private static UserDto CloneUser(UserDto source) => WelcomePacketFactory.CloneUser(source);
 }
