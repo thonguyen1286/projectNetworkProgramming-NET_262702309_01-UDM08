@@ -13,31 +13,20 @@ namespace Server.Presence;
 /// </summary>
 public sealed class PresenceService
 {
-    private static readonly string[] DefaultAvatarIds =
-    {
-        "avatar_01",
-        "avatar_02",
-        "avatar_03",
-        "avatar_04",
-        "avatar_05",
-        "avatar_06",
-        "avatar_07",
-        "avatar_08",
-        "avatar_09"
-    };
-
     private readonly object _syncRoot = new();
-    private readonly HashSet<string> _validAvatarIds;
+    private readonly AvatarIdValidator _avatarIdValidator;
     private readonly Dictionary<string, UserDto> _sessionsBySessionId = new(StringComparer.Ordinal);
     private readonly Dictionary<string, UserDto> _usersByUserId = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _displayNameToSessionId = new(StringComparer.OrdinalIgnoreCase);
 
     public PresenceService(IEnumerable<string>? validAvatarIds = null)
+        : this(new AvatarIdValidator(validAvatarIds))
     {
-        IEnumerable<string> source = validAvatarIds ?? DefaultAvatarIds;
-        _validAvatarIds = new HashSet<string>(
-            source.Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim().ToLowerInvariant()),
-            StringComparer.OrdinalIgnoreCase);
+    }
+
+    public PresenceService(AvatarIdValidator avatarIdValidator)
+    {
+        _avatarIdValidator = avatarIdValidator ?? throw new ArgumentNullException(nameof(avatarIdValidator));
     }
 
     /// <summary>
@@ -129,12 +118,16 @@ public sealed class PresenceService
                 resolvedRequestId);
         }
 
-        // 2. Kiểm tra AvatarId thuộc danh sách preset hợp lệ.
-        if (!TryNormalizeAvatarId(hello.AvatarId, out string normalizedAvatarId))
+        // 2. Kiểm tra AvatarId thuộc danh sách preset hợp lệ thông qua AvatarIdValidator (SCRUM-136).
+        if (!_avatarIdValidator.TryValidate(
+                hello.AvatarId,
+                out string normalizedAvatarId,
+                out ErrorCode avatarErrorCode,
+                out string avatarErrorMessage))
         {
             return HelloHandlingResult.Failure(
-                ErrorCode.InvalidAvatarId,
-                "AvatarId không hợp lệ hoặc không tồn tại trong bộ ảnh hệ thống.",
+                avatarErrorCode,
+                avatarErrorMessage,
                 resolvedRequestId);
         }
 
@@ -328,25 +321,6 @@ public sealed class PresenceService
 
         normalizedName = trimmed;
         errorMessage = string.Empty;
-        return true;
-    }
-
-    private bool TryNormalizeAvatarId(string? avatarId, out string normalizedAvatarId)
-    {
-        normalizedAvatarId = string.Empty;
-
-        if (string.IsNullOrWhiteSpace(avatarId))
-        {
-            return false;
-        }
-
-        string candidate = avatarId.Trim().ToLowerInvariant();
-        if (!_validAvatarIds.Contains(candidate))
-        {
-            return false;
-        }
-
-        normalizedAvatarId = candidate;
         return true;
     }
 
