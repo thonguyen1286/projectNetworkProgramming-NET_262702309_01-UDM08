@@ -2,16 +2,19 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using UDM08.Shared.DTOs;
 using UDM08.Shared.Enums;
 using UDM08.Shared.Packets;
 using UDM08.Shared.Protocol;
 
 namespace UDM08.Client.Services;
 
-public sealed class TcpChatService : IAsyncDisposable
+public sealed class TcpChatService : IChatClientService
 {
+    private static readonly TimeSpan ResponseTimeout = TimeSpan.FromSeconds(5);
     private readonly object gate = new();
     private readonly SemaphoreSlim writeLock = new(1, 1);
+    private readonly PendingRequests pending = new();
     private Task receiver = Task.CompletedTask;
     private TcpClient? client;
     private bool connected;
@@ -65,14 +68,55 @@ public sealed class TcpChatService : IAsyncDisposable
     public async Task SendAsync(ChatEnvelope packet, CancellationToken cancellationToken = default)
     {
         TcpClient socket;
-        NetworkStream stream;
+        lock (gate) socket = GetConnectedClient();
+        await WriteAsync(socket, packet, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Gửi một lần và chờ phản hồi tối đa 5 giây sau khi ghi xong frame.
+    /// Quá hạn không đồng nghĩa với gửi thất bại nên không tự gửi lại.
+    /// </summary>
+    public async Task<MessageSendResult> SendMessageAsync(
+        SendMessageDto message, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        cancellationToken.ThrowIfCancellationRequested();
+        var packet = ChatEnvelope.Create(PacketType.SendMessage, message);
+        TcpClient socket;
+        Task<ChatEnvelope> response;
         lock (gate)
         {
-            if (!connected || client == null) throw new InvalidOperationException("Chưa kết nối.");
-            socket = client;
-            stream = socket.GetStream();
+            socket = GetConnectedClient();
+            // Đăng ký trước khi ghi để không bỏ lỡ phản hồi đến ngay lập tức.
+            response = pending.Register(packet.RequestId);
         }
 
+        try
+        {
+            await WriteAsync(socket, packet, cancellationToken).ConfigureAwait(false);
+            var reply = await response.WaitAsync(ResponseTimeout, cancellationToken).ConfigureAwait(false);
+            return new MessageSendResult(packet.RequestId, reply);
+        }
+        catch (TimeoutException)
+        {
+            return new MessageSendResult(packet.RequestId, null);
+        }
+        catch (OperationCanceledException ex) when (response.IsCanceled && !cancellationToken.IsCancellationRequested)
+        {
+            throw new IOException("Kết nối đã đóng khi đang chờ phản hồi.", ex);
+        }
+        finally
+        {
+            pending.Cancel(packet.RequestId);
+        }
+    }
+
+    private TcpClient GetConnectedClient() =>
+        connected && client != null ? client : throw new InvalidOperationException("Chưa kết nối.");
+
+    private async Task WriteAsync(TcpClient socket, ChatEnvelope packet, CancellationToken cancellationToken)
+    {
+        var stream = socket.GetStream();
         byte[] frame = FrameWriter.BuildFrame(packet);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(ProtocolConstants.WriteTimeoutMs);
@@ -105,6 +149,7 @@ public sealed class TcpChatService : IAsyncDisposable
                 lock (gate)
                 {
                     if (socket != client) return;
+                    pending.TryComplete(packet);
                 }
                 Dispatch(packet);
             }
@@ -168,6 +213,7 @@ public sealed class TcpChatService : IAsyncDisposable
             if (client != socket) return false;
             connected = false;
             client = null;
+            pending.CancelAll();
         }
         socket.Dispose();
         return true;

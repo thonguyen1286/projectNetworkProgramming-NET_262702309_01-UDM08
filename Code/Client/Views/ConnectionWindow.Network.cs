@@ -4,7 +4,7 @@ namespace UDM08.Client.Views;
 
 public partial class ConnectionWindow
 {
-    private readonly TcpChatService service = new();
+    private readonly IChatClientService service = new TcpChatService();
 
     partial void ConfigureTransport()
     {

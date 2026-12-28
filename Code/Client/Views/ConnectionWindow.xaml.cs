@@ -57,7 +57,7 @@ public partial class ConnectionWindow : Window
 
     private void Preview_Click(object sender, RoutedEventArgs e) => OpenProfile();
 
-    private void OpenProfile()
+    private void OpenProfile(bool live = false)
     {
         var profile = new ProfileSetupWindow { Owner = this };
         var model = (ProfileSetupViewModel)profile.DataContext;
@@ -66,11 +66,13 @@ public partial class ConnectionWindow : Window
         try
         {
             if (profile.ShowDialog() != true || profile.ConfirmedProfile is not { } user) return;
-            sessionWindow = new MainWindow
+            using var chat = live ? new ChatViewModel(service, Dispatcher) : new ChatViewModel();
+            sessionWindow = new MainWindow(chat)
             {
                 Owner = this,
-                Title = $"UDM08 Chat – {user.DisplayName} (dữ liệu mẫu)"
+                Title = $"UDM08 Chat – {user.DisplayName}" + (live ? "" : " (dữ liệu mẫu)")
             };
+            if (live) sessionWindow.Loaded += async (_, _) => await chat.StartAsync(user);
             sessionWindow.ShowDialog();
         }
         finally
@@ -122,7 +124,8 @@ public partial class ConnectionWindow : Window
             await connect(config);
             if (currentState != State.Connecting || !IsLoaded) return;
             SetState(State.Connected);
-            OpenProfile();
+            OpenProfile(live: true);
+            if (currentState == State.Connected) await EndSessionAsync();
         }
         catch (Exception ex) when (ex is SocketException or IOException or TimeoutException or OperationCanceledException)
         {
@@ -132,7 +135,9 @@ public partial class ConnectionWindow : Window
         }
     }
 
-    private async void Disconnect_Click(object sender, RoutedEventArgs e)
+    private async void Disconnect_Click(object sender, RoutedEventArgs e) => await EndSessionAsync();
+
+    private async Task EndSessionAsync()
     {
         if (disconnect is null) return;
         SetState(State.Disconnecting);

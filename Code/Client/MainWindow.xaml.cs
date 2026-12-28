@@ -8,9 +8,11 @@ namespace UDM08.Client;
 /// </summary>
 public partial class MainWindow : Window
 {
-    public MainWindow()
+    public MainWindow() : this(new ChatViewModel()) { }
+
+    internal MainWindow(ChatViewModel model)
     {
         InitializeComponent();
-        DataContext = new ChatViewModel();
+        DataContext = model;
     }
 }
