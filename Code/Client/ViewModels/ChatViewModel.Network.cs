@@ -17,6 +17,7 @@ public sealed partial class ChatViewModel : IDisposable
     private readonly Dispatcher? _dispatcher;
     private string? _userId;
     private string? _userName;
+    private string _userAvatarId = string.Empty;
     private string? _helloId;
     private MessageItem? _latestSend;
     private string _networkStatus = string.Empty;
@@ -122,6 +123,7 @@ public sealed partial class ChatViewModel : IDisposable
                 _helloId = null;
                 _userId = welcome.UserId;
                 _userName = welcome.DisplayName;
+                _userAvatarId = welcome.AvatarId ?? string.Empty;
                 UpdateContacts(welcome.OnlineUsers);
                 NetworkStatus = "Đã kết nối.";
                 break;
@@ -200,6 +202,8 @@ public sealed partial class ChatViewModel : IDisposable
         {
             MessageId = message.MessageId, ContactId = contact.ContactId,
             SenderId = contact.ContactId, SenderName = contact.DisplayName,
+            SenderAvatarId = string.IsNullOrWhiteSpace(message.SenderAvatarId)
+                ? contact.AvatarId : message.SenderAvatarId,
             Content = message.Content, SentAtUtc = message.SentAtUtc, IsSentByMe = false
         });
         contact.LastMessagePreview = message.Content;
@@ -210,6 +214,7 @@ public sealed partial class ChatViewModel : IDisposable
     private void EndSession(string status)
     {
         _userId = null;
+        _userAvatarId = string.Empty;
         _latestSend = null;
         _helloId = null;
         NetworkStatus = status;

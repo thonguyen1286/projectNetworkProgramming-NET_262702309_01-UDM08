@@ -30,6 +30,8 @@ public sealed class MessageItem : INotifyPropertyChanged
 
     public string SenderName { get; init; } = string.Empty;
 
+    public string SenderAvatarId { get; init; } = string.Empty;
+
     public string Content { get; init; } = string.Empty;
 
     public DateTimeOffset SentAtUtc { get; init; } = DateTimeOffset.UtcNow;

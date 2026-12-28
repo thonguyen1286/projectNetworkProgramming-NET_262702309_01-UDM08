@@ -17,7 +17,7 @@ namespace UDM08.Tests;
 [TestClass]
 public class ChatDispatcherTests
 {
-    private static readonly UserDto An = new() { UserId = "an", DisplayName = "An", AvatarId = "av01" };
+    private static readonly UserDto An = new() { UserId = "an", DisplayName = "An", AvatarId = "avatar_01" };
     private static readonly UserDto Binh = new() { UserId = "binh", DisplayName = "Bình" };
 
     // Dùng vòng lặp Dispatcher thật để kiểm tra thông báo cho binding WPF từ luồng đọc TCP.
@@ -59,13 +59,15 @@ public class ChatDispatcherTests
     private static Task Welcome(NetworkStream stream) =>
         FrameWriter.WriteFrameAsync(stream, ChatEnvelope.Create(PacketType.Welcome, new WelcomeDto
         {
-            UserId = "me", DisplayName = "Hậu", OnlineUsers = [new UserDto { UserId = "me" }, An]
+            UserId = "me", DisplayName = "Hậu", AvatarId = "avatar_02",
+            OnlineUsers = [new UserDto { UserId = "me" }, An]
         }));
 
-    private static Task Message(NetworkStream stream, UserDto sender, string to = "me") =>
+    private static Task Message(NetworkStream stream, UserDto sender, string to = "me", string avatarId = "") =>
         FrameWriter.WriteFrameAsync(stream, ChatEnvelope.Create(PacketType.MessageReceived, new MessageDto
         {
             SenderId = sender.UserId, SenderName = sender.DisplayName, RecipientId = to,
+            SenderAvatarId = avatarId,
             Content = "Xin chào 👋", MessageId = "m1", SentAtUtc = DateTimeOffset.UtcNow
         }));
 
@@ -80,7 +82,7 @@ public class ChatDispatcherTests
         model.PropertyChanged += (_, _) => notifications.Add(ui.CheckAccess());
         Assert.IsEmpty(model.Contacts);
         var stream = peer.GetStream();
-        await model.StartAsync(new HelloDto { DisplayName = "Hậu", AvatarId = "av02" });
+        await model.StartAsync(new HelloDto { DisplayName = "Hậu", AvatarId = "avatar_02" });
         var hello = await ClientFrameReader.ReadAsync(stream);
         Assert.AreEqual(PacketType.Hello, hello?.Type);
         Assert.AreEqual("Hậu", hello?.GetPayload<HelloDto>()?.DisplayName);
@@ -99,6 +101,7 @@ public class ChatDispatcherTests
         await Message(stream, An);
         await UntilAsync(() => model.CurrentMessages.Count > 0 && Volatile.Read(ref receivedOffUi));
         Assert.AreEqual("Xin chào 👋", model.CurrentMessages.Single().Content);
+        Assert.AreEqual(An.AvatarId, model.CurrentMessages.Single().SenderAvatarId);
         Assert.AreEqual(string.Empty, model.TypingStatus);
         Assert.AreEqual(0, contact.UnreadCount);
         Assert.IsNotEmpty(notifications);
@@ -120,7 +123,7 @@ public class ChatDispatcherTests
         await UntilAsync(() => model.Contacts.Count == 2);
         var other = model.Contacts.Single(c => c.ContactId == "binh");
         other.PropertyChanged += (_, _) => onUi &= ui.CheckAccess();
-        await Message(stream, Binh);
+        await Message(stream, Binh, avatarId: "avatar_03");
         await UntilAsync(() => other.UnreadCount == 1);
         Assert.AreSame(selected, model.SelectedContact);
         Assert.IsEmpty(model.CurrentMessages);
@@ -131,6 +134,7 @@ public class ChatDispatcherTests
         model.SelectedContact = other;
         Assert.AreEqual(0, other.UnreadCount);
         Assert.AreEqual("m1", model.CurrentMessages.Single().MessageId);
+        Assert.AreEqual("avatar_03", model.CurrentMessages.Single().SenderAvatarId);
         await FrameWriter.WriteFrameAsync(stream, ChatEnvelope.Create(PacketType.UserListChanged,
             new UserListChangedDto { ChangeType = UserListChangeType.Left, ChangedUser = Binh }));
         await UntilAsync(() => model.Contacts.Count == 0);
@@ -158,6 +162,7 @@ public class ChatDispatcherTests
             new MessageAcceptedDto { MessageId = "m2" }, packet.RequestId));
         await UntilAsync(() => model.NetworkStatus == "Máy chủ đã nhận tin." && model.DraftMessage == "");
         Assert.IsTrue(model.CurrentMessages.Single().IsSentByMe);
+        Assert.AreEqual("avatar_02", model.CurrentMessages.Single().SenderAvatarId);
         model.DraftMessage = "Tin tiếp theo";
         Assert.IsTrue(model.SendMessageCommand.CanExecute(null));
         peer.Close();

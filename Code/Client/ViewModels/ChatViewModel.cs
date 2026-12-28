@@ -118,6 +118,7 @@ public sealed partial class ChatViewModel : ViewModelBase
             ContactId = contact.ContactId,
             SenderId = _userId ?? CurrentUserId,
             SenderName = _userName ?? CurrentUserName,
+            SenderAvatarId = _userAvatarId,
             Content = trimmed,
             SentAtUtc = DateTimeOffset.UtcNow,
             IsSentByMe = true,
