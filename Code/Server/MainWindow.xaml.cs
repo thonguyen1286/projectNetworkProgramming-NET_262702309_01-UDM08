@@ -10,7 +10,6 @@ public partial class MainWindow : Window
 {
     private readonly TcpServerListener _server = new();
     private readonly ObservableCollection<OnlineClientInfo> _onlineClients = [];
-    private int _connectedClientCount;
 
     public MainWindow()
     {
@@ -120,7 +119,6 @@ public partial class MainWindow : Window
 
     private void UpdateClientCount(int count)
     {
-        _connectedClientCount = count;
         TxtClientCount.Text = count.ToString();
     }
 
