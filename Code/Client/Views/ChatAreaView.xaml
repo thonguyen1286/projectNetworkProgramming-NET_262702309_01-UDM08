@@ -112,24 +112,72 @@
                                 </TextBlock.Style>
                             </TextBlock>
 
-                            <!-- Trạng thái gửi và thời gian của từng tin nhắn -->
-                            <TextBlock TextWrapping="Wrap"
-                                       FontSize="10.5"
-                                       Margin="0,4,0,0"
-                                       HorizontalAlignment="Right">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="#6B7280" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsSentByMe}" Value="True">
-                                                <Setter Property="Foreground" Value="#DBEAFE" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                                <Run Text="{Binding DeliveryStatus, Mode=OneWay}" />
-                                <Run Text="{Binding TimestampText, Mode=OneWay}" />
-                            </TextBlock>
+                            <!-- Trạng thái gửi (4 trạng thái cho tin của tôi) và thời gian (HH:mm) -->
+                            <StackPanel Orientation="Horizontal"
+                                        HorizontalAlignment="Right"
+                                        Margin="0,4,0,0">
+                                <TextBlock Text="{Binding DeliveryStatus, Mode=OneWay}"
+                                           TextWrapping="Wrap"
+                                           FontSize="10.5"
+                                           Margin="0,0,6,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Setter Property="Foreground" Value="#DBEAFE" />
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding IsSentByMe}" Value="True" />
+                                                        <Condition Binding="{Binding DeliveryState}" Value="{x:Static models:MessageDeliveryState.Sending}" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                    <Setter Property="Foreground" Value="#DBEAFE" />
+                                                    <Setter Property="FontStyle" Value="Italic" />
+                                                </MultiDataTrigger>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding IsSentByMe}" Value="True" />
+                                                        <Condition Binding="{Binding DeliveryState}" Value="{x:Static models:MessageDeliveryState.ServerAccepted}" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                    <Setter Property="Foreground" Value="#BBF7D0" />
+                                                </MultiDataTrigger>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding IsSentByMe}" Value="True" />
+                                                        <Condition Binding="{Binding DeliveryState}" Value="{x:Static models:MessageDeliveryState.Error}" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                    <Setter Property="Foreground" Value="#FECACA" />
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                </MultiDataTrigger>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding IsSentByMe}" Value="True" />
+                                                        <Condition Binding="{Binding DeliveryState}" Value="{x:Static models:MessageDeliveryState.Unconfirmed}" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                    <Setter Property="Foreground" Value="#FDE68A" />
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <TextBlock Text="{Binding TimestampText, Mode=OneWay}"
+                                           FontSize="10.5">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="#6B7280" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSentByMe}" Value="True">
+                                                    <Setter Property="Foreground" Value="#DBEAFE" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -191,37 +239,87 @@
                 BorderBrush="#E5E7EB"
                 BorderThickness="0,1,0,0"
                 Padding="16,12">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <StackPanel>
+                <!-- Thông báo mất kết nối (SCRUM-117) -->
+                <Border Background="#FEF2F2"
+                        BorderBrush="#FECACA"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="10,6"
+                        Margin="0,0,0,8">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsConnected}" Value="False">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="Mất kết nối với Server — không thể gửi tin nhắn lúc này."
+                               Foreground="#B91C1C"
+                               FontSize="12.5"
+                               FontWeight="Medium"
+                               TextWrapping="Wrap" />
+                </Border>
 
-                <TextBox Grid.Column="0"
-                         Text="{Binding DraftMessage, UpdateSourceTrigger=PropertyChanged}"
-                         AcceptsReturn="True"
-                         TextWrapping="Wrap"
-                         VerticalScrollBarVisibility="Auto"
-                         MaxHeight="120"
-                         FontSize="14"
-                         Padding="12,8"
-                         VerticalContentAlignment="Center"
-                         BorderBrush="#D1D5DB"
-                         BorderThickness="1"
-                         PreviewKeyDown="MessageInputBox_PreviewKeyDown" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-                <Button Grid.Column="1"
-                        Content="Gửi"
-                        Command="{Binding SendMessageCommand}"
-                        Margin="10,0,0,0"
-                        Padding="20,8"
-                        FontSize="14"
-                        FontWeight="SemiBold"
-                        Background="#2563EB"
-                        Foreground="#FFFFFF"
-                        BorderThickness="0"
-                        Cursor="Hand" />
-            </Grid>
+                    <TextBox Grid.Column="0"
+                             IsEnabled="{Binding IsConnected}"
+                             Text="{Binding DraftMessage, UpdateSourceTrigger=PropertyChanged}"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"
+                             MaxHeight="120"
+                             FontSize="14"
+                             Padding="12,8"
+                             VerticalContentAlignment="Center"
+                             BorderBrush="#D1D5DB"
+                             BorderThickness="1"
+                             PreviewKeyDown="MessageInputBox_PreviewKeyDown">
+                        <TextBox.Style>
+                            <Style TargetType="TextBox">
+                                <Setter Property="Background" Value="#FFFFFF" />
+                                <Style.Triggers>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter Property="Background" Value="#F3F4F6" />
+                                        <Setter Property="Foreground" Value="#9CA3AF" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBox.Style>
+                    </TextBox>
+
+                    <Button Grid.Column="1"
+                            Content="Gửi"
+                            Command="{Binding SendMessageCommand}"
+                            Margin="10,0,0,0"
+                            Padding="20,8"
+                            FontSize="14"
+                            FontWeight="SemiBold"
+                            Foreground="#FFFFFF"
+                            BorderThickness="0">
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Setter Property="Background" Value="#2563EB" />
+                                <Setter Property="Cursor" Value="Hand" />
+                                <Style.Triggers>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter Property="Background" Value="#9CA3AF" />
+                                        <Setter Property="Cursor" Value="Arrow" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </Grid>
+            </StackPanel>
         </Border>
     </Grid>
 </UserControl>

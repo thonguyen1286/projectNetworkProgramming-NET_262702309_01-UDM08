@@ -31,7 +31,9 @@ public partial class ChatAreaView : UserControl
         if (Keyboard.Modifiers == ModifierKeys.None)
         {
             e.Handled = true;
-            if (DataContext is ChatViewModel viewModel && viewModel.SendMessageCommand.CanExecute(null))
+            if (DataContext is ChatViewModel viewModel
+                && viewModel.IsConnected
+                && viewModel.SendMessageCommand.CanExecute(null))
             {
                 viewModel.SendMessageCommand.Execute(null);
             }
