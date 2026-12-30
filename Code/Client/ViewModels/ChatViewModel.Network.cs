@@ -128,10 +128,7 @@ public sealed partial class ChatViewModel : IDisposable
                 NetworkStatus = "Đã kết nối.";
                 break;
             case PacketType.UserListChanged when packet.GetPayload<UserListChangedDto>() is { } change:
-                if (change.ChangeType == UserListChangeType.Snapshot || change.ChangedUser is null)
-                    UpdateContacts(change.OnlineUsers);
-                else
-                    UpdateContacts([change.ChangedUser], change.ChangeType);
+                ApplyUserListChanged(change);
                 break;
             case PacketType.MessageReceived when packet.GetPayload<MessageDto>() is { } message:
                 ReceiveMessage(message);
@@ -178,6 +175,7 @@ public sealed partial class ChatViewModel : IDisposable
         _allContacts.Clear();
         _allContacts.AddRange(online.Values);
         ApplyContactFilter();
+        NotifyPresenceCounts();
         _sendMessageCommand.RaiseCanExecuteChanged();
     }
 
@@ -220,6 +218,7 @@ public sealed partial class ChatViewModel : IDisposable
         NetworkStatus = status;
         TypingStatus = string.Empty;
         foreach (var contact in _allContacts) contact.IsOnline = false;
+        NotifyPresenceCounts();
         _sendMessageCommand.RaiseCanExecuteChanged();
     }
 
