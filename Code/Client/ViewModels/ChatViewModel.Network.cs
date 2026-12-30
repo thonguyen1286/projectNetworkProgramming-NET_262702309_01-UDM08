@@ -29,6 +29,7 @@ public sealed partial class ChatViewModel : IDisposable
         dispatcher.VerifyAccess();
         _dispatcher = dispatcher;
         _client = client;
+        _isConnected = client.IsConnected;
         // PacketReceived đã bao gồm các gói được phân loại, chỉ đăng ký một lần.
         client.PacketReceived += OnPacket;
         client.ConnectionLost += OnConnectionLost;
@@ -49,6 +50,7 @@ public sealed partial class ChatViewModel : IDisposable
     public async Task StartAsync(HelloDto profile)
     {
         if (_client is null || _disposed) return;
+        RefreshConnectionState();
         NetworkStatus = "Đang chờ máy chủ xác nhận hồ sơ…";
         var packet = ChatEnvelope.Create(PacketType.Hello, profile);
         _helloId = packet.RequestId;
@@ -88,6 +90,7 @@ public sealed partial class ChatViewModel : IDisposable
         }
         catch (Exception ex) when (IsSendError(ex) || ex is JsonException)
         {
+            RefreshConnectionState();
             status = $"Lỗi – {ex.Message}";
         }
 
@@ -124,6 +127,7 @@ public sealed partial class ChatViewModel : IDisposable
                 _userId = welcome.UserId;
                 _userName = welcome.DisplayName;
                 _userAvatarId = welcome.AvatarId ?? string.Empty;
+                IsConnected = _client?.IsConnected ?? true;
                 UpdateContacts(welcome.OnlineUsers);
                 NetworkStatus = "Đã kết nối.";
                 break;
@@ -211,12 +215,18 @@ public sealed partial class ChatViewModel : IDisposable
         else TypingStatus = string.Empty;
     }
 
+    private void RefreshConnectionState()
+    {
+        IsConnected = _client is null || (_client.IsConnected && !_disposed);
+    }
+
     private void EndSession(string status)
     {
         _userId = null;
         _userAvatarId = string.Empty;
         _latestSend = null;
         _helloId = null;
+        IsConnected = false;
         NetworkStatus = status;
         TypingStatus = string.Empty;
         foreach (var contact in _allContacts) contact.IsOnline = false;

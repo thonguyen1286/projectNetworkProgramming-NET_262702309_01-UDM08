@@ -3,6 +3,18 @@ using System.ComponentModel;
 namespace UDM08.Client.Models;
 
 /// <summary>
+/// 4 trạng thái gửi tin nhắn của Client (SCRUM-116).
+/// </summary>
+public enum MessageDeliveryState
+{
+    None,
+    Sending,
+    ServerAccepted,
+    Error,
+    Unconfirmed
+}
+
+/// <summary>
 /// Represents a single chat message in a conversation history.
 /// </summary>
 public sealed class MessageItem : INotifyPropertyChanged
@@ -19,8 +31,17 @@ public sealed class MessageItem : INotifyPropertyChanged
             if (_deliveryStatus == value) return;
             _deliveryStatus = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DeliveryStatus)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DeliveryState)));
         }
     }
+
+    public MessageDeliveryState DeliveryState =>
+        string.IsNullOrWhiteSpace(_deliveryStatus) ? MessageDeliveryState.None :
+        _deliveryStatus.StartsWith("Đang gửi", StringComparison.Ordinal) ? MessageDeliveryState.Sending :
+        _deliveryStatus.StartsWith("Server đã nhận", StringComparison.Ordinal) ? MessageDeliveryState.ServerAccepted :
+        _deliveryStatus.StartsWith("Lỗi", StringComparison.Ordinal) ? MessageDeliveryState.Error :
+        _deliveryStatus.StartsWith("Chưa xác nhận", StringComparison.Ordinal) ? MessageDeliveryState.Unconfirmed :
+        MessageDeliveryState.None;
 
     public string MessageId { get; init; } = Guid.NewGuid().ToString("N");
 

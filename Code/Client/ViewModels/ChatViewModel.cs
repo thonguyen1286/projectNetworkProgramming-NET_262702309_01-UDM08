@@ -20,6 +20,7 @@ public sealed partial class ChatViewModel : ViewModelBase
     private ObservableCollection<MessageItem> _currentMessages = new();
     private string _draftMessage = string.Empty;
     private string _searchText = string.Empty;
+    private bool _isConnected = true;
 
     public ChatViewModel() : this(preview: true) { }
 
@@ -79,6 +80,18 @@ public sealed partial class ChatViewModel : ViewModelBase
         }
     }
 
+    public bool IsConnected
+    {
+        get => _isConnected;
+        private set
+        {
+            if (SetProperty(ref _isConnected, value))
+            {
+                _sendMessageCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
     public ICommand SendMessageCommand => _sendMessageCommand;
 
     private void ApplyContactFilter()
@@ -102,7 +115,9 @@ public sealed partial class ChatViewModel : ViewModelBase
 
     private bool CanSendMessage()
     {
-        return SelectedContact is not null && !string.IsNullOrWhiteSpace(DraftMessage)
+        return IsConnected
+            && SelectedContact is not null
+            && !string.IsNullOrWhiteSpace(DraftMessage)
             && (_client is null || (_client.IsConnected && _userId != null && SelectedContact.IsOnline && !_disposed));
     }
 
@@ -122,7 +137,7 @@ public sealed partial class ChatViewModel : ViewModelBase
             Content = trimmed,
             SentAtUtc = DateTimeOffset.UtcNow,
             IsSentByMe = true,
-            DeliveryStatus = _client is null ? string.Empty : "Đang gửi"
+            DeliveryStatus = _client is null ? "Server đã nhận" : "Đang gửi"
         };
 
         CurrentMessages.Add(message);
