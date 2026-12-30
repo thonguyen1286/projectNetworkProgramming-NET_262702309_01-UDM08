@@ -13,6 +13,8 @@ public sealed class ClientSession : IDisposable
     public string ClientId { get; }
     public bool IsConnected => Volatile.Read(ref _disposed) == 0 && (_client == null || _client.Connected);
 
+    public event Action<string, Exception>? WriteFailed;
+
     public ClientSession(string clientId, TcpClient client)
         : this(clientId, client.GetStream(), client)
     {
@@ -44,10 +46,18 @@ public sealed class ClientSession : IDisposable
             await _stream.FlushAsync(cancellationToken).ConfigureAwait(false);
             return true;
         }
+        catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException or OperationCanceledException)
+        {
+            WriteFailed?.Invoke(ClientId, ex);
+            Dispose();
+            return false;
+        }
         finally
         {
-            if (lockAcquired)
-                _writeLock.Release();
+            if (lockAcquired && Volatile.Read(ref _disposed) == 0)
+            {
+                try { _writeLock.Release(); } catch (ObjectDisposedException) { }
+            }
         }
     }
 
