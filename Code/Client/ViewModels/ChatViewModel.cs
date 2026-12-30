@@ -26,6 +26,7 @@ public sealed partial class ChatViewModel : ViewModelBase
     private ChatViewModel(bool preview)
     {
         Contacts = new ObservableCollection<ContactItem>();
+        Contacts.CollectionChanged += (_, _) => NotifyPresenceCounts();
         _sendMessageCommand = new RelayCommand(async _ => await SendMessageAsync(), _ => CanSendMessage());
 
         if (preview) InitializeMockData();
