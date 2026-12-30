@@ -37,6 +37,7 @@
                     <Ellipse Width="32"
                              Height="32"
                              VerticalAlignment="Top"
+                             RenderOptions.BitmapScalingMode="HighQuality"
                              Stroke="#E5E7EB"
                              StrokeThickness="1">
                         <Ellipse.Fill>
@@ -198,15 +199,16 @@
 
                 <TextBox Grid.Column="0"
                          Text="{Binding DraftMessage, UpdateSourceTrigger=PropertyChanged}"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto"
+                         MaxHeight="120"
                          FontSize="14"
                          Padding="12,8"
                          VerticalContentAlignment="Center"
                          BorderBrush="#D1D5DB"
-                         BorderThickness="1">
-                    <TextBox.InputBindings>
-                        <KeyBinding Key="Return" Command="{Binding SendMessageCommand}" />
-                    </TextBox.InputBindings>
-                </TextBox>
+                         BorderThickness="1"
+                         PreviewKeyDown="MessageInputBox_PreviewKeyDown" />
 
                 <Button Grid.Column="1"
                         Content="Gửi"
