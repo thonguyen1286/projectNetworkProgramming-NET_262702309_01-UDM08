@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:conv="clr-namespace:UDM08.Client.Converters"
              xmlns:vm="clr-namespace:UDM08.Client.ViewModels"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:ChatViewModel}"
@@ -11,6 +12,7 @@
 
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <conv:AvatarIdToImageSourceConverter x:Key="AvatarIdToImage" />
     </UserControl.Resources>
 
     <Border Background="#FFFFFF"
@@ -23,18 +25,31 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- Tiêu đề -->
+            <!-- Tiêu đề + bộ đếm số người đang online -->
             <Border Grid.Row="0"
                     Padding="16,14"
                     BorderBrush="#E5E7EB"
                     BorderThickness="0,0,0,1">
-                <TextBlock Text="Tin nhắn"
-                           FontSize="18"
-                           FontWeight="SemiBold"
-                           Foreground="#111827" />
+                <Grid>
+                    <TextBlock Text="Tin nhắn"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               Foreground="#111827"
+                               VerticalAlignment="Center" />
+                    <Border Background="#DCFCE7"
+                            CornerRadius="10"
+                            Padding="8,3"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center">
+                        <TextBlock Text="{Binding OnlineCountText}"
+                                   FontSize="11.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="#15803D" />
+                    </Border>
+                </Grid>
             </Border>
 
-            <!-- Thanh tìm kiếm -->
+            <!-- Thanh tìm kiếm người liên hệ -->
             <Border Grid.Row="1"
                     Padding="12,10"
                     BorderBrush="#F3F4F6"
@@ -48,7 +63,7 @@
                              Background="#F9FAFB"
                              BorderBrush="#E5E7EB"
                              BorderThickness="1" />
-                    <TextBlock Text="Tìm kiếm người liên hệ..."
+                    <TextBlock Text="Tìm kiếm người online..."
                                FontSize="13"
                                Foreground="#9CA3AF"
                                Margin="12,0,0,0"
@@ -68,114 +83,145 @@
                 </Grid>
             </Border>
 
-            <!-- Danh sách danh bạ -->
-            <ListBox Grid.Row="2"
-                     ItemsSource="{Binding Contacts}"
-                     SelectedItem="{Binding SelectedContact, Mode=TwoWay}"
-                     BorderThickness="0"
-                     Background="Transparent"
-                     HorizontalContentAlignment="Stretch"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                <ListBox.ItemContainerStyle>
-                    <Style TargetType="ListBoxItem">
-                        <Setter Property="Padding" Value="10,9" />
-                        <Setter Property="Margin" Value="6,3" />
-                        <Setter Property="Cursor" Value="Hand" />
-                        <Setter Property="Template">
-                            <Setter.Value>
-                                <ControlTemplate TargetType="ListBoxItem">
-                                    <Border x:Name="ItemBorder"
-                                            Background="Transparent"
-                                            CornerRadius="8"
-                                            Padding="{TemplateBinding Padding}">
-                                        <ContentPresenter />
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="ItemBorder" Property="Background" Value="#F3F4F6" />
-                                        </Trigger>
-                                        <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="ItemBorder" Property="Background" Value="#EFF6FF" />
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Setter.Value>
-                        </Setter>
-                    </Style>
-                </ListBox.ItemContainerStyle>
+            <!-- Danh sách người dùng online ở cột bên trái (SCRUM-140) -->
+            <Grid Grid.Row="2">
+                <ListBox ItemsSource="{Binding Contacts}"
+                         SelectedItem="{Binding SelectedContact, Mode=TwoWay}"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         HorizontalContentAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Padding" Value="10,9" />
+                            <Setter Property="Margin" Value="6,3" />
+                            <Setter Property="Cursor" Value="Hand" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="ItemBorder"
+                                                Background="Transparent"
+                                                CornerRadius="8"
+                                                Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="ItemBorder" Property="Background" Value="#F3F4F6" />
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="ItemBorder" Property="Background" Value="#EFF6FF" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
 
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
 
-                            <!-- Avatar + chấm trạng thái Online/Offline -->
-                            <Grid Grid.Column="0" Width="42" Height="42" Margin="0,0,10,0">
-                                <Ellipse Fill="#DBEAFE" />
-                                <TextBlock Text="{Binding AvatarInitial}"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center"
-                                           FontSize="16"
-                                           FontWeight="SemiBold"
-                                           Foreground="#1D4ED8" />
-                                <Ellipse Width="11"
-                                         Height="11"
-                                         HorizontalAlignment="Right"
-                                         VerticalAlignment="Bottom"
-                                         Stroke="#FFFFFF"
-                                         StrokeThickness="2">
-                                    <Ellipse.Style>
-                                        <Style TargetType="Ellipse">
-                                            <Setter Property="Fill" Value="#9CA3AF" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsOnline}" Value="True">
-                                                    <Setter Property="Fill" Value="#22C55E" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Ellipse.Style>
-                                </Ellipse>
+                                <!-- Ảnh Avatar tròn (tự fallback avatar_default) + chấm trạng thái Online/Offline -->
+                                <Grid Grid.Column="0" Width="42" Height="42" Margin="0,0,10,0">
+                                    <Ellipse Stroke="#E5E7EB"
+                                             StrokeThickness="1"
+                                             RenderOptions.BitmapScalingMode="HighQuality">
+                                        <Ellipse.Fill>
+                                            <ImageBrush ImageSource="{Binding AvatarId, Converter={StaticResource AvatarIdToImage}}"
+                                                        Stretch="UniformToFill" />
+                                        </Ellipse.Fill>
+                                    </Ellipse>
+                                    <Ellipse Width="11"
+                                             Height="11"
+                                             HorizontalAlignment="Right"
+                                             VerticalAlignment="Bottom"
+                                             Stroke="#FFFFFF"
+                                             StrokeThickness="2">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="#9CA3AF" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                                        <Setter Property="Fill" Value="#22C55E" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                </Grid>
+
+                                <!-- Tên hiển thị, ID, trạng thái và tin nhắn cuối -->
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding DisplayName}"
+                                               FontSize="14"
+                                               FontWeight="SemiBold"
+                                               Foreground="#111827"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                                        <TextBlock FontSize="11" FontWeight="Medium">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="Ngoại tuyến" />
+                                                    <Setter Property="Foreground" Value="#9CA3AF" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                                            <Setter Property="Text" Value="Online" />
+                                                            <Setter Property="Foreground" Value="#16A34A" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Text=" · " FontSize="11" Foreground="#9CA3AF" />
+                                        <TextBlock Text="{Binding ContactId}"
+                                                   FontSize="11"
+                                                   Foreground="#6B7280"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding LastMessagePreview}"
+                                               FontSize="12"
+                                               Foreground="#6B7280"
+                                               Margin="0,2,0,0"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+
+                                <!-- Huy hiệu số tin chưa đọc (Unread Badge) -->
+                                <Border Grid.Column="2"
+                                        Background="#2563EB"
+                                        CornerRadius="10"
+                                        MinWidth="20"
+                                        Height="20"
+                                        Padding="6,0"
+                                        Margin="6,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Visibility="{Binding HasUnread, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Text="{Binding UnreadCount}"
+                                               Foreground="#FFFFFF"
+                                               FontSize="11"
+                                               FontWeight="SemiBold"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" />
+                                </Border>
                             </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
 
-                            <!-- Tên người dùng & tin nhắn cuối -->
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding DisplayName}"
-                                           FontSize="14"
-                                           FontWeight="SemiBold"
-                                           Foreground="#111827"
-                                           TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding LastMessagePreview}"
-                                           FontSize="12"
-                                           Foreground="#6B7280"
-                                           Margin="0,2,0,0"
-                                           TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-
-                            <!-- Unread Badge -->
-                            <Border Grid.Column="2"
-                                    Background="#2563EB"
-                                    CornerRadius="10"
-                                    MinWidth="20"
-                                    Height="20"
-                                    Padding="6,0"
-                                    Margin="6,0,0,0"
-                                    VerticalAlignment="Center"
-                                    Visibility="{Binding HasUnread, Converter={StaticResource BoolToVisibility}}">
-                                <TextBlock Text="{Binding UnreadCount}"
-                                           Foreground="#FFFFFF"
-                                           FontSize="11"
-                                           FontWeight="SemiBold"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center" />
-                            </Border>
-                        </Grid>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+                <!-- Thông báo khi chưa có người dùng nào trong danh sách -->
+                <TextBlock Text="Chưa có người dùng nào online."
+                           FontSize="13"
+                           Foreground="#9CA3AF"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Visibility="{Binding HasNoContacts, Converter={StaticResource BoolToVisibility}}" />
+            </Grid>
         </Grid>
     </Border>
 </UserControl>
