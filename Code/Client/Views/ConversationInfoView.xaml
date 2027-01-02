@@ -3,11 +3,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:conv="clr-namespace:UDM08.Client.Converters"
              xmlns:vm="clr-namespace:UDM08.Client.ViewModels"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:ChatViewModel}"
              d:DesignHeight="600"
              d:DesignWidth="240">
+
+    <UserControl.Resources>
+        <conv:AvatarIdToImageSourceConverter x:Key="AvatarIdToImage" />
+    </UserControl.Resources>
 
     <Border Background="#FFFFFF"
             BorderBrush="#E5E7EB"
@@ -35,13 +40,14 @@
                     <!-- Avatar lớn + Tên + Trạng thái -->
                     <StackPanel HorizontalAlignment="Center" Margin="0,8,0,20">
                         <Grid Width="72" Height="72" HorizontalAlignment="Center">
-                            <Ellipse Fill="#DBEAFE" />
-                            <TextBlock Text="{Binding SelectedContact.AvatarInitial, FallbackValue='?'}"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"
-                                       FontSize="28"
-                                       FontWeight="SemiBold"
-                                       Foreground="#1D4ED8" />
+                            <Ellipse Stroke="#E5E7EB"
+                                     StrokeThickness="1.5"
+                                     RenderOptions.BitmapScalingMode="HighQuality">
+                                <Ellipse.Fill>
+                                    <ImageBrush ImageSource="{Binding SelectedContact.AvatarId, Converter={StaticResource AvatarIdToImage}}"
+                                                Stretch="UniformToFill" />
+                                </Ellipse.Fill>
+                            </Ellipse>
                             <Ellipse Width="16"
                                      Height="16"
                                      HorizontalAlignment="Right"
@@ -96,11 +102,10 @@
                                        FontSize="13"
                                        FontWeight="SemiBold"
                                        Foreground="#374151" />
-                            <TextBlock Text="Khu vực hiển thị chi tiết hồ sơ, ID người dùng và thông tin liên hệ (sẽ tích hợp ở tuần 2)."
-                                       FontSize="12"
-                                       Foreground="#6B7280"
-                                       TextWrapping="Wrap"
-                                       Margin="0,6,0,0" />
+                            <TextBlock FontSize="12" Foreground="#6B7280" Margin="0,6,0,0">
+                                <Run Text="ID: " FontWeight="SemiBold" />
+                                <Run Text="{Binding SelectedContact.ContactId, Mode=OneWay, FallbackValue='—'}" />
+                            </TextBlock>
                         </StackPanel>
                     </Border>
                 </StackPanel>
