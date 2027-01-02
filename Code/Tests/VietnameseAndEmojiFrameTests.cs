@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using UDM08.Shared.DTOs;
@@ -107,5 +109,121 @@ public class VietnameseAndEmojiFrameTests
 
         var exception = Assert.ThrowsExactly<ProtocolException>(() => FrameWriter.BuildFrame(envelope));
         Assert.AreEqual(ErrorCode.PayloadTooLarge, exception.ErrorCode);
+    }
+
+    [TestMethod]
+    [DataRow("A á à ạ ả ã Ă ắ ằ ặ ẳ ẵ Â ấ ầ ậ ẩ ẫ Đ đ Ê ế ề ệ ể ễ Ô ố ồ ộ ổ ỗ Ơ ớ ờ ợ ở ỡ Ư ứ ừ ự ử ữ Y ý ỳ ỵ ỷ ỹ")]
+    [DataRow("Dòng 1: Chào buổi sáng\nDòng 2: Hôm nay học lập trình mạng\n\nDòng 4: Kết thúc")]
+    [DataRow("Windows CRLF:\r\nDòng thứ hai\r\nDòng thứ ba có dấu: ă â đ ê ô ơ ư")]
+    [DataRow("Emoji đơn và ghép: 😀 😂 😍 🥰 😎 😭 😡 👍🏽 ❤️ 🎉 🚀 🔥 🇻🇳 👨‍👩‍👧‍👦")]
+    public async Task WriteAndReadFrameAsync_WithVietnameseNewLinesAndEmoji_ShouldRoundTripExactly(string content)
+    {
+        var dto = new SendMessageDto
+        {
+            RecipientId = "u-02",
+            Content = content,
+            ReplyToMessageId = "msg-vn-1"
+        };
+
+        var envelope = ChatEnvelope.Create(PacketType.SendMessage, dto, "req-roundtrip-vn");
+        using var stream = new MemoryStream();
+
+        await FrameWriter.WriteFrameAsync(stream, envelope);
+        stream.Position = 0;
+
+        ChatEnvelope? restored = await FrameReader.ReadFrameAsync(stream);
+        SendMessageDto? restoredDto = restored?.GetPayload<SendMessageDto>();
+
+        Assert.IsNotNull(restored);
+        Assert.AreEqual(PacketType.SendMessage, restored.Type);
+        Assert.AreEqual("req-roundtrip-vn", restored.RequestId);
+        Assert.IsNotNull(restoredDto);
+        Assert.AreEqual(content, restoredDto.Content);
+        Assert.AreEqual("msg-vn-1", restoredDto.ReplyToMessageId);
+        Assert.DoesNotContain('\uFFFD', restoredDto.Content);
+    }
+
+    [TestMethod]
+    public async Task ReadFrameAsync_OverTcpNetworkStream_WhenMultiByteVietnameseAndEmojiSplitAcrossChunks_ShouldPreserveAllCharacters()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var client = new TcpClient { NoDelay = true };
+        Task connectTask = client.ConnectAsync(IPAddress.Loopback, port, cts.Token).AsTask();
+        using TcpClient serverPeer = await listener.AcceptTcpClientAsync(cts.Token);
+        serverPeer.NoDelay = true;
+        await connectTask;
+
+        string messageText = "Xin chào Việt Nam 🇻🇳\r\nKiểm thử cắt giữa ký tự đa byte: ă â đ ê ô ơ ư\nGia đình: 👨‍👩‍👧‍👦 🚀✨";
+        var envelope = ChatEnvelope.Create(PacketType.MessageReceived, new MessageDto
+        {
+            MessageId = "msg-unicode-net",
+            SenderId = "u-01",
+            SenderName = "Nguyễn Minh Quân",
+            SenderAvatarId = "avatar_01",
+            RecipientId = "u-02",
+            Content = messageText,
+            SentAtUtc = new DateTimeOffset(2027, 1, 2, 13, 0, 0, TimeSpan.Zero),
+            ReplyTo = new ReplyPreviewDto
+            {
+                MessageId = "msg-00",
+                SenderId = "u-02",
+                SenderName = "Lê Thị Hồng Ánh",
+                Content = "Nhớ kiểm tra xuống dòng & emoji nhé ❤️"
+            }
+        }, "req-net-unicode");
+
+        byte[] frameBytes = FrameWriter.BuildFrame(envelope);
+        NetworkStream serverStream = serverPeer.GetStream();
+
+        Task sendTask = Task.Run(async () =>
+        {
+            for (int offset = 0; offset < frameBytes.Length; offset += 2)
+            {
+                int count = Math.Min(2, frameBytes.Length - offset);
+                await serverStream.WriteAsync(frameBytes.AsMemory(offset, count), cts.Token);
+                await serverStream.FlushAsync(cts.Token);
+            }
+
+            serverPeer.Client.Shutdown(SocketShutdown.Send);
+        }, cts.Token);
+
+        ChatEnvelope? restored = await FrameReader.ReadFrameAsync(client.GetStream(), cts.Token);
+        await sendTask;
+
+        MessageDto? restoredMessage = restored?.GetPayload<MessageDto>();
+        Assert.IsNotNull(restoredMessage);
+        Assert.AreEqual("Nguyễn Minh Quân", restoredMessage.SenderName);
+        Assert.AreEqual(messageText, restoredMessage.Content);
+        Assert.IsNotNull(restoredMessage.ReplyTo);
+        Assert.AreEqual("Lê Thị Hồng Ánh", restoredMessage.ReplyTo.SenderName);
+        Assert.AreEqual("Nhớ kiểm tra xuống dòng & emoji nhé ❤️", restoredMessage.ReplyTo.Content);
+    }
+
+    [TestMethod]
+    public async Task WriteAndReadFrameAsync_WithMaxUnicodeDisplayNameAndEmojiContent_ShouldPreserveFullText()
+    {
+        string displayName = "Nguyễn Thị Hoàng Bảo Ngọc Ánh Vy";
+        Assert.AreEqual(ProtocolConstants.MaxDisplayNameLength, displayName.Length);
+
+        var hello = ChatEnvelope.Create(PacketType.Hello, new HelloDto
+        {
+            DisplayName = displayName,
+            AvatarId = "avatar_02"
+        }, "req-hello-unicode");
+
+        using var stream = new MemoryStream();
+        await FrameWriter.WriteFrameAsync(stream, hello);
+        stream.Position = 0;
+
+        ChatEnvelope? restored = await FrameReader.ReadFrameAsync(stream);
+        HelloDto? restoredHello = restored?.GetPayload<HelloDto>();
+
+        Assert.IsNotNull(restoredHello);
+        Assert.AreEqual(displayName, restoredHello.DisplayName);
+        Assert.AreEqual("avatar_02", restoredHello.AvatarId);
     }
 }
