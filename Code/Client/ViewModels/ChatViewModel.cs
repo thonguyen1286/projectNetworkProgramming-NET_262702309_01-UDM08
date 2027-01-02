@@ -30,7 +30,11 @@ public sealed partial class ChatViewModel : ViewModelBase
         Contacts.CollectionChanged += (_, _) => NotifyPresenceCounts();
         _sendMessageCommand = new RelayCommand(async _ => await SendMessageAsync(), _ => CanSendMessage());
 
-        if (preview) InitializeMockData();
+        if (preview)
+        {
+            _userAvatarId = "avatar_06";
+            InitializeMockData();
+        }
     }
 
     public ObservableCollection<ContactItem> Contacts { get; }
@@ -264,7 +268,17 @@ public sealed partial class ChatViewModel : ViewModelBase
 
         foreach ((ContactItem contact, MessageItem[] messages) in mockConversations)
         {
-            var history = new ObservableCollection<MessageItem>(messages);
+            var history = new ObservableCollection<MessageItem>(messages.Select(msg => new MessageItem
+            {
+                MessageId = msg.MessageId,
+                ContactId = msg.ContactId,
+                SenderId = msg.SenderId,
+                SenderName = msg.SenderName,
+                SenderAvatarId = msg.IsSentByMe ? _userAvatarId : contact.AvatarId,
+                Content = msg.Content,
+                SentAtUtc = msg.SentAtUtc,
+                IsSentByMe = msg.IsSentByMe
+            }));
             _messageHistories[contact.ContactId] = history;
 
             if (messages.Length > 0)

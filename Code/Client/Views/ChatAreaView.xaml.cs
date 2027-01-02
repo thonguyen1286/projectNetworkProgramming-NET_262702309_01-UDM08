@@ -39,4 +39,30 @@ public partial class ChatAreaView : UserControl
             }
         }
     }
+
+    // Chèn Emoji đúng vị trí con trỏ của ô soạn thảo và không kích hoạt gửi tin nhầm (TV6 - SCRUM-145).
+    private void EmojiPicker_EmojiSelected(string emoji)
+    {
+        if (!MessageInputBox.IsEnabled || string.IsNullOrEmpty(emoji))
+            return;
+
+        (string newText, int newCaret) = InsertEmojiAtCaret(
+            MessageInputBox.Text, MessageInputBox.CaretIndex, MessageInputBox.SelectionLength, emoji);
+
+        MessageInputBox.Text = newText;
+        MessageInputBox.CaretIndex = newCaret;
+        MessageInputBox.Focus();
+    }
+
+    /// <summary>Chèn chuỗi emoji tại vị trí con trỏ (thay thế đoạn bôi đen nếu có) và trả về vị trí con trỏ mới.</summary>
+    public static (string Text, int CaretIndex) InsertEmojiAtCaret(
+        string? currentText, int caretIndex, int selectionLength, string emoji)
+    {
+        string text = currentText ?? string.Empty;
+        int start = Math.Clamp(caretIndex, 0, text.Length);
+        int length = Math.Clamp(selectionLength, 0, text.Length - start);
+
+        string updated = text.Remove(start, length).Insert(start, emoji);
+        return (updated, start + emoji.Length);
+    }
 }
