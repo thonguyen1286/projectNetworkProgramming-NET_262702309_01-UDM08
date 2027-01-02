@@ -4,6 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:conv="clr-namespace:UDM08.Client.Converters"
+             xmlns:local="clr-namespace:UDM08.Client.Views"
              xmlns:models="clr-namespace:UDM08.Client.Models"
              xmlns:vm="clr-namespace:UDM08.Client.ViewModels"
              mc:Ignorable="d"
@@ -266,11 +267,49 @@
 
                 <Grid>
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <TextBox Grid.Column="0"
+                    <!-- Nút mở popup chọn Emoji Unicode (TV6 - SCRUM-145) -->
+                    <ToggleButton x:Name="EmojiToggleButton"
+                                  Grid.Column="0"
+                                  Content="😀"
+                                  ToolTip="Chèn biểu tượng cảm xúc"
+                                  IsEnabled="{Binding IsConnected}"
+                                  Focusable="False"
+                                  FontFamily="Segoe UI Emoji"
+                                  FontSize="17"
+                                  Width="38"
+                                  Margin="0,0,8,0"
+                                  Background="#F3F4F6"
+                                  BorderBrush="#D1D5DB"
+                                  BorderThickness="1"
+                                  Cursor="Hand">
+                        <ToggleButton.Style>
+                            <Style TargetType="ToggleButton">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsOpen, ElementName=EmojiPopup}" Value="True">
+                                        <Setter Property="IsHitTestVisible" Value="False" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ToggleButton.Style>
+                    </ToggleButton>
+
+                    <Popup x:Name="EmojiPopup"
+                           PlacementTarget="{Binding ElementName=EmojiToggleButton}"
+                           Placement="Top"
+                           VerticalOffset="-6"
+                           AllowsTransparency="True"
+                           StaysOpen="False"
+                           IsOpen="{Binding IsChecked, ElementName=EmojiToggleButton, Mode=TwoWay}">
+                        <local:EmojiPickerView EmojiSelected="EmojiPicker_EmojiSelected" />
+                    </Popup>
+
+                    <TextBox x:Name="MessageInputBox"
+                             Grid.Column="1"
                              IsEnabled="{Binding IsConnected}"
                              Text="{Binding DraftMessage, UpdateSourceTrigger=PropertyChanged}"
                              AcceptsReturn="True"
@@ -296,7 +335,7 @@
                         </TextBox.Style>
                     </TextBox>
 
-                    <Button Grid.Column="1"
+                    <Button Grid.Column="2"
                             Content="Gửi"
                             Command="{Binding SendMessageCommand}"
                             Margin="10,0,0,0"
